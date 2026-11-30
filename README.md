@@ -1,12 +1,28 @@
 # EntryLib pages
 
-How [EntryLib](https://entrylib.org) shows a [claimset](https://github.com/entrylib/claimset): the paper view and the
-record of a paper, as entrylib.org draws them. The portal (https://github.com/entrylib/portal) draws its pages with this
+[![PyPI version](https://img.shields.io/pypi/v/entrylib-pages)](https://pypi.org/project/entrylib-pages/)
+[![Tests](https://github.com/entrylib/pages/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/entrylib/pages/actions/workflows/tests.yml)
+[![Downloads](https://img.shields.io/pypi/dm/entrylib-pages)](https://pypistats.org/packages/entrylib-pages)
+[![License](https://img.shields.io/github/license/entrylib/pages)](https://github.com/entrylib/pages/blob/main/LICENSE)
+[![Python versions](https://img.shields.io/pypi/pyversions/entrylib-pages)](https://pypi.org/project/entrylib-pages/)
+
+How [EntryLib](https://entrylib.org) shows the [claimsets](https://github.com/entrylib/claimset) it publishes: the
+page of a paper, as entrylib.org draws it. The portal (https://github.com/entrylib/portal) draws its pages with this
 package, and `claimset preview` draws the same page on the author's machine before a claimset is submitted, so that
 what the author sees is what will be published.
 
-The claimset format, its validation and the plain-text reading view for models belong to the `claimset` package; this
-package is EntryLib's own presentation of it.
+## What it draws
+
+- **The paper view**: the claims in reading order under the paper's sections, each with its evidence, proof or
+  figures, the terms it uses and the assumptions it rests on.
+- **The record**: every object of the claimset by kind (claims, evidence, definitions, assumptions, limitations,
+  artefacts, references), to check what the paper rests on.
+- **The panel and the contents**: the Support score and its parts when they are given (the scores are computed by
+  [EntryLib's rubric](https://github.com/entrylib/rubric), not here), the claims by kind, conflicts of interest, and
+  the sections of the page.
+
+The format, its validation and the plain-text reading view for models belong to the `claimset` package; this package
+is EntryLib's presentation of it, with the site's stylesheet and script.
 
 ## Install
 
@@ -14,14 +30,16 @@ package is EntryLib's own presentation of it.
 pip install entrylib-pages
 ```
 
-Python 3.10 or later; it needs only the `claimset` package. Import it as `entrylib_pages`.
+It needs Python 3.10 or later and the `claimset` package, nothing else. In Python, import it as `entrylib_pages`.
 
 ## Use
 
-With the claimset tool:
+Before submitting a claimset, see it as EntryLib will show it, with the
+[claimset](https://pypi.org/project/claimset/) command-line tool:
 
 ```bash
-claimset preview paper.claimset.json      # writes the paper view and the record beside the file, and opens them
+claimset preview paper.claimset.json      # the paper view and the record, written beside the file, and opened
+claimset preview paper.zip --no-open      # a submission package: unpacked beside it, so its figures show
 ```
 
 From Python:
@@ -31,12 +49,24 @@ import json
 import entrylib_pages
 
 doc = json.load(open("paper.claimset.json"))
-html = entrylib_pages.preview_html(doc)                 # the paper view, as one self-contained HTML document
-html = entrylib_pages.preview_html(doc, view="record")  # the record
+html = entrylib_pages.preview_html(doc)                    # the paper view, as one self-contained HTML document
+html = entrylib_pages.preview_html(doc, view="record")     # the record
 ```
 
-Figures the claimset names by relative path (`files/figures/a.png`) are shown from beside the page, so write the page
-in the folder that holds the claimset and its files.
+- `entrylib_pages.preview_html(doc, scores=None, view="paper", note="", paper_href=…, record_href=…)`: the page,
+  with the site's stylesheets and script inlined. Figures the claimset names by relative path (`files/figures/a.png`)
+  are shown from beside the page, so write it in the folder that holds the claimset and its files; figures already
+  published on EntryLib are shown from there. `scores`: the rubric's, if the caller has them.
+- `entrylib_pages.stylesheet()`: the page view's stylesheet (`claimset.css`).
+- `entrylib_pages.__version__`: the version of the pages.
+
+## Changing the pages
+
+A change here changes entrylib.org's pages: it is designed in the portal's design document first
+(https://github.com/entrylib/portal/blob/main/docs/design-v1.md, §7) and checked with the portal's tests
+([AGENTS.md](https://github.com/entrylib/pages/blob/main/AGENTS.md)). A release raises `version` in `pyproject.toml`
+and `__version__` in `src/entrylib_pages/__init__.py`; the `build` workflow drafts it on GitHub, and publishing the
+draft uploads it to PyPI (`release`).
 
 ## Licence
 

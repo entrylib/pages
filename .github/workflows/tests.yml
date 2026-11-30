@@ -1,15 +1,26 @@
-name: Tests
-on: [push, pull_request]
+name: tests
+
+# Python checks run only when the Python code, the site's stylesheet or script, or the package's build changes. A
+# change to text alone (README) runs none here; build.yml still runs every check before a release.
+on:
+  push:
+    branches: [main]
+    paths: ["**.py", "src/entrylib_pages/static/**", "pyproject.toml", ".github/workflows/tests.yml"]
+  pull_request:
+    paths: ["**.py", "src/entrylib_pages/static/**", "pyproject.toml", ".github/workflows/tests.yml"]
+  workflow_call:          # run by build.yml before a release is drafted
+
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     strategy:
       matrix:
-        python: ["3.10", "3.11", "3.12", "3.13"]
+        python-version: ["3.10", "3.12", "3.14"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
-          python-version: ${{ matrix.python }}
-      - run: pip install -e .
+          python-version: ${{ matrix.python-version }}
+      - run: pip install --disable-pip-version-check .
       - run: python -m unittest discover -s tests
+      - run: cd /tmp && python -c "import entrylib_pages; print(entrylib_pages.__version__)"
