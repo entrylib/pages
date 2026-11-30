@@ -4,17 +4,16 @@ or address of the published paper. Pure functions of the file; nothing here read
 import re
 import urllib.parse
 
-from claimset.validate import CLAIMSET_ID_RE
-
-_KEY_RE = re.compile(r"(\d{4})\.(\d{6,})$")
+#: A claimset's identifier on EntryLib, provisional or as a DOI (claimset spec §7): what its addresses are made from.
+ID_RE = re.compile(r"^(?:doi:10\.\d{4,9}/claimset\.|entrylib:)(\d{4})\.(\d{6,})$")
 DOI = re.compile(r"^10\.\d{4,9}/\S+$")
 
 
 def year_number(concept_id):
     """(year, number) of a claimset identifier, DOI or provisional."""
-    if not CLAIMSET_ID_RE.match(concept_id or ""):
+    m = ID_RE.match(concept_id or "")
+    if not m:
         raise ValueError(f"not a claimset identifier: {concept_id!r}")
-    m = _KEY_RE.search(concept_id)
     return int(m.group(1)), int(m.group(2))
 
 

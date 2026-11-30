@@ -2,7 +2,7 @@
 #
 # Run it by hand (Actions > build > Run workflow) on the default branch, after raising `version` in pyproject.toml
 # and `__version__` in src/entrylib_pages/__init__.py, which stay equal. It runs the tests, builds the sdist and the
-# wheel, checks them, installs the wheel and draws a claimset's page with it, attests where they were built, and
+# wheel, checks them, installs the wheel alone and runs the tests against it, attests where they were built, and
 # creates a *draft* release v<version> for the commit it built, with both files attached. Nothing reaches PyPI here:
 # publishing the draft on GitHub creates the tag v<version> on that commit and starts stage 2 (release.yml), which
 # uploads exactly these files.
@@ -75,18 +75,9 @@ jobs:
           python -m venv /tmp/try
           /tmp/try/bin/pip install --disable-pip-version-check dist/*.whl
           cd "$RUNNER_TEMP"
-          /tmp/try/bin/python - <<'PY'
-          import json, os
-          from importlib import resources
-          from importlib.metadata import version
-          import entrylib_pages
-          assert version("entrylib-pages") == os.environ["VERSION"] == entrylib_pages.__version__, version("entrylib-pages")
-          doc = json.loads((resources.files("claimset") / "data" / "examples" / "submission-native.json").read_text())
-          for view in ("paper", "record"):
-              html = entrylib_pages.preview_html(doc, view=view)
-              assert html.startswith("<!doctype html>") and ".pv-toc" in html and "<script>" in html, view
-              print(view, len(html), "characters")
-          PY
+          /tmp/try/bin/python -c "import os, entrylib_pages; from importlib.metadata import version; \
+            assert version('entrylib-pages') == os.environ['VERSION'] == entrylib_pages.__version__"
+          /tmp/try/bin/python -m unittest discover -s "$GITHUB_WORKSPACE/tests" -t "$GITHUB_WORKSPACE/tests"
 
       - uses: actions/upload-artifact@v6
         with:

@@ -18,7 +18,7 @@ taken from the file is escaped.
 
 import re
 
-from claimset.render import DIGITS
+from .format import DIGITS
 
 from . import page as pageview
 from . import score_html

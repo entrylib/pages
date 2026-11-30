@@ -4,16 +4,23 @@ The claimset format (the `claimset` package) defines what a paper says; this pac
 portal draws its pages with it, and `claimset preview` draws the same page on the author's machine before
 submitting, so that what the author sees is what will be published.
 
-    preview_html(doc, scores=None, view="paper", …) -> a self-contained HTML page of the claimset as it will look
-    stylesheet()                                    -> the page view's stylesheet (claimset.css)
+    preview_html(doc, fmt=…, scores=None, view="paper", …) -> a self-contained HTML page of the claimset as it will look
+    use(fmt)                                         -> the claimset format every page of this process is drawn with
+    stylesheet()                                     -> the page view's stylesheet (claimset.css)
+
+It imports nothing but the standard library. What a page needs of the claimset format (how values are written, the
+verifiability the platform computes, subfield names) is given by the caller: `claimset.pages.FORMAT`, see
+entrylib_pages.format.
 """
 
 import re
 from importlib import resources
 
 from . import page, paper_page
+from .format import FormatError, use
 
-__version__ = "0.1.0"
+__all__ = ["FormatError", "file_url", "preview_html", "stylesheet", "use"]
+__version__ = "0.2.0"
 
 #: EntryLib's address: figures already published there (a new version keeps them) are shown from it.
 SITE = "https://entrylib.org"
@@ -48,14 +55,18 @@ def file_url(a):
     return uri
 
 
-def preview_html(doc, scores=None, view="paper", note="", paper_href="?view=paper", record_href="?view=record"):
+def preview_html(doc, fmt=None, scores=None, view="paper", note="", paper_href="?view=paper",
+                 record_href="?view=record"):
     """The claimset `doc` as EntryLib will show it, as one HTML document: its paper view (`view` "paper") or its record
     ("record"), with the site's stylesheets and script inlined; `paper_href` and `record_href` are the two views' addresses
     (two files, when the page is opened from disk). Figures the package holds are shown by their relative
     paths, so the page is written in the folder that holds the claimset and its files. `scores`: the rubric's, if
-    the caller has them (`claimset score`); without them the panel shows "–". `note`: HTML under the bar."""
-    main = paper_page.preview_main(doc, base_url=SITE, bar=BAR, statement=note, scores=scores, view=view,
-                                   paper_href=paper_href, record_href=record_href, file_url=file_url)
+    the caller has them (`claimset score`); without them the panel shows "–". `note`: HTML under the bar. `fmt`: the
+    claimset format to draw with (`claimset.pages.FORMAT`), unless `use` gave one."""
+    from .format import using
+    with using(fmt):
+        main = paper_page.preview_main(doc, base_url=SITE, bar=BAR, statement=note, scores=scores, view=view,
+                                       paper_href=paper_href, record_href=record_href, file_url=file_url)
     title = page.esc((doc.get("paper") or {}).get("title") or "Preview")
     return ("<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">"
             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"

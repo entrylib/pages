@@ -30,13 +30,13 @@ import html
 import json
 import re
 
-from claimset.render import DIGITS
-from claimset.render import interval as _interval
-from claimset.render import number as _num
-from claimset.render import statistic as _statistic
-from claimset.render import statistic_note as _stat_note
-from claimset.render import uncertainty as _uncertainty
-from claimset.render import value as _val
+from .format import DIGITS
+from .format import interval as _interval
+from .format import number as _num
+from .format import statistic as _statistic
+from .format import statistic_note as _stat_note
+from .format import uncertainty as _uncertainty
+from .format import value as _val
 
 from . import refs as source_paper
 from .mathml import to_mathml
@@ -326,9 +326,11 @@ class _Paper:
         """The platform's verifiability where the file lacks it (a submission being previewed)."""
         if all("verifiability" in c for c in self.claims):
             return {}
+        from . import format as fmt
         try:
-            from claimset.validate import validate
-            return {cid: v.get("verifiability") for cid, v in (validate(self.doc).computed or {}).items()}
+            return fmt.verifiability(self.doc) or {}
+        except fmt.FormatError:
+            raise
         except Exception:                                   # noqa: BLE001 - a preview without lights is still a preview
             return {}
 
