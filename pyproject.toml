@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "entrylib-pages"
+version = "0.1.0"
+description = "EntryLib's pages for a claimset: the paper view and the record, as entrylib.org shows them"
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.10"
+dependencies = ["claimset>=0.45.1"]
+authors = [{ name = "EntryLib" }]
+classifiers = ["Programming Language :: Python :: 3", "Operating System :: OS Independent"]
+
+[project.urls]
+Homepage = "https://entrylib.org"
+Source = "https://github.com/entrylib/pages"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+entrylib_pages = ["static/*"]
