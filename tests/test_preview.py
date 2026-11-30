@@ -1,22 +1,56 @@
-"""entrylib-pages: the claimset's page as EntryLib shows it, as one HTML document (preview_html)."""
+"""entrylib-pages: the claimset's page as EntryLib shows it, as one HTML document (preview_html), drawn with the claimset
+format the caller gives (entrylib_pages.format). These tests give a stand-in format: the package needs nothing else."""
 
+import contextvars
 import json
 import unittest
 from pathlib import Path
 
-import claimset
-
 import entrylib_pages
+from entrylib_pages import format as fmt
 
-EXAMPLE = Path(claimset.__file__).parent / "data" / "examples" / "submission-native.json"
+EXAMPLE = json.loads((Path(__file__).parent / "example.json").read_text(encoding="utf-8"))
+
+
+class StandIn:
+    """What a page takes from the claimset format, written plainly (claimset.pages.FORMAT is the real one)."""
+    DIGITS = contextvars.ContextVar("stand_in_digits", default=None)
+
+    def __init__(self):
+        self.asked = []
+
+    def number(self, v):
+        return str(v)
+
+    def interval(self, iv):
+        return f"[{iv.get('lower')}, {iv.get('upper')}]" if isinstance(iv, dict) else ""
+
+    def uncertainty(self, unc):
+        return ""
+
+    def value(self, v):
+        return str(v)
+
+    def statistic(self, st):
+        return str(st.get("value")) if isinstance(st, dict) else ""
+
+    def statistic_note(self, obj):
+        return ""
+
+    def verifiability(self, doc):
+        self.asked.append("verifiability")
+        return {c["id"]: "reproducible" for c in doc.get("claims") or [] if isinstance(c, dict)}
+
+    def subfield_name(self, sid):
+        return "Statistics and Probability" if sid.endswith("/2613") else None
 
 
 class TestPreview(unittest.TestCase):
     def setUp(self):
-        self.doc = json.loads(EXAMPLE.read_text(encoding="utf-8"))
+        self.fmt = StandIn()
 
     def test_the_paper_view_as_one_document(self):
-        html = entrylib_pages.preview_html(self.doc)
+        html = entrylib_pages.preview_html(EXAMPLE, fmt=self.fmt)
         self.assertTrue(html.startswith("<!doctype html>"))
         self.assertIn("Preview, not submitted.", html)
         self.assertIn('data-view="paper"', html)
@@ -26,10 +60,34 @@ class TestPreview(unittest.TestCase):
         self.assertNotIn('href="/site.css', html)                        # nothing fetched from the site
 
     def test_the_record_and_the_two_views_by_file(self):
-        html = entrylib_pages.preview_html(self.doc, view="record", paper_href="p.html", record_href="r.html")
+        html = entrylib_pages.preview_html(EXAMPLE, fmt=self.fmt, view="record", paper_href="p.html",
+                                           record_href="r.html")
         self.assertIn('id="principal"', html)
         self.assertIn('href="p.html"', html)
         self.assertIn('href="r.html" aria-current="page"', html)
+
+    def test_what_the_format_gives_is_what_the_page_shows(self):
+        doc = json.loads(json.dumps(EXAMPLE))
+        for c in doc["claims"]:
+            c.pop("verifiability", None)                                 # a file not yet published
+        doc["paper"]["classification"] = {"subfield": "openalex:subfields/2613"}
+        html = entrylib_pages.preview_html(doc, fmt=self.fmt)
+        self.assertIn("verifiability", self.fmt.asked)                   # the lights come from the format
+        self.assertIn("Statistics and Probability", html)                # and the subfield's name
+
+    def test_without_a_format_it_says_which_to_give(self):
+        with self.assertRaises(entrylib_pages.FormatError) as e:
+            entrylib_pages.preview_html(EXAMPLE)
+        self.assertIn("claimset.pages.FORMAT", str(e.exception))
+        with self.assertRaises(entrylib_pages.FormatError):
+            entrylib_pages.preview_html(EXAMPLE, fmt=object())            # one that lacks what a page needs
+
+    def test_use_sets_the_format_for_every_page(self):
+        try:
+            entrylib_pages.use(self.fmt)
+            self.assertIn('data-view="paper"', entrylib_pages.preview_html(EXAMPLE))
+        finally:
+            fmt._default = None
 
     def test_figures_by_relative_path_or_already_on_entrylib(self):
         self.assertEqual(entrylib_pages.file_url({"uri": "files/figures/a.png"}), "files/figures/a.png")
@@ -39,8 +97,14 @@ class TestPreview(unittest.TestCase):
             self.assertIsNone(entrylib_pages.file_url({"uri": uri}), uri)
 
     def test_a_note_under_the_bar(self):
-        html = entrylib_pages.preview_html(self.doc, note="<p>Made by claimset preview.</p>")
+        html = entrylib_pages.preview_html(EXAMPLE, fmt=self.fmt, note="<p>Made by claimset preview.</p>")
         self.assertIn("<p>Made by claimset preview.</p>", html)
+
+    def test_no_claimset_code_is_imported(self):
+        src = Path(entrylib_pages.__file__).parent
+        for f in src.glob("*.py"):
+            text = f.read_text(encoding="utf-8")
+            self.assertNotRegex(text, r"(?m)^\s*(from claimset|import claimset)", f.name)
 
 
 if __name__ == "__main__":

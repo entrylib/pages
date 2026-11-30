@@ -3,9 +3,10 @@
 - This package is how EntryLib shows a claimset: the paper view, the record and the site's stylesheet and script that
   they use. The portal (github.com/entrylib/portal) and `claimset preview` both draw pages with it; a change here
   changes entrylib.org's pages. Its design is the portal's (`docs/design-v1.md`, §7): change it there first.
-- The claimset format's rules (validation, the reading view for models, verifiability) belong to the `claimset`
-  package: call it, never reimplement it here.
-- Only the standard library and `claimset`; Python 3.10+.
+- The claimset format's rules (how values are written, validation, verifiability, subfield names) belong to the
+  `claimset` package, which depends on this one: never import it here, and never reimplement it. What a page needs of
+  the format is given by the caller as one object (`claimset.pages.FORMAT`; its interface is `format.py`).
+- Only the standard library; Python 3.10+. The tests draw with a stand-in format, so they need nothing else.
 - Before committing a change to Python code, run `python3 -m unittest discover -s tests`, and the portal's tests with
   this checkout installed.
 

@@ -4,12 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "entrylib-pages"
-version = "0.1.0"
+version = "0.2.0"
 description = "EntryLib's pages for a claimset: the paper view and the record, as entrylib.org shows them"
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.10"
-dependencies = ["claimset>=0.45.1"]
+dependencies = []
 authors = [{ name = "EntryLib" }]
 classifiers = ["Programming Language :: Python :: 3", "Operating System :: OS Independent"]
 

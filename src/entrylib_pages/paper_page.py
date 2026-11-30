@@ -5,18 +5,13 @@ draw the same page; the portal wraps it in its own chrome (header, footer, route
 import json
 import re
 
-from claimset.subfields import SUBFIELDS
-
 from . import page as pageview
 from . import paper as paperview
+from . import format as fmt
 from . import refs, score_html
 from . import text as textview
 from .page import esc
 from .text import html as plain_html
-
-
-def _subfields():
-    return SUBFIELDS
 
 
 def subfield_name(doc):
@@ -25,7 +20,7 @@ def subfield_name(doc):
     sub = c.get("subfield") if isinstance(c, dict) else None
     if not isinstance(sub, str):
         return None
-    return _subfields().get(sub.rsplit("/", 1)[-1])
+    return fmt.subfield_name(sub)
 
 
 def _split_name(name):

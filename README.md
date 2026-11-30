@@ -21,8 +21,11 @@ what the author sees is what will be published.
   [EntryLib's rubric](https://github.com/entrylib/rubric), not here), the claims by kind, conflicts of interest, and
   the sections of the page.
 
-The format, its validation and the plain-text reading view for models belong to the `claimset` package; this package
-is EntryLib's presentation of it, with the site's stylesheet and script.
+The format, its validation and the plain-text reading view for models belong to the `claimset` package, which
+depends on this one; this package is EntryLib's presentation of it, with the site's stylesheet and script, and imports
+no claimset code. What a page needs of the format (how values are written, the verifiability the platform computes,
+subfield names) is given by the caller as one object, `claimset.pages.FORMAT`
+([format.py](https://github.com/entrylib/pages/blob/main/src/entrylib_pages/format.py) describes it).
 
 ## Install
 
@@ -30,7 +33,8 @@ is EntryLib's presentation of it, with the site's stylesheet and script.
 pip install entrylib-pages
 ```
 
-It needs Python 3.10 or later and the `claimset` package, nothing else. In Python, import it as `entrylib_pages`.
+It needs Python 3.10 or later and nothing else; `pip install claimset` installs it too. In Python, import it as
+`entrylib_pages`.
 
 ## Use
 
@@ -47,16 +51,19 @@ From Python:
 ```python
 import json
 import entrylib_pages
+from claimset.pages import FORMAT                          # what a page needs of the claimset format
 
 doc = json.load(open("paper.claimset.json"))
-html = entrylib_pages.preview_html(doc)                    # the paper view, as one self-contained HTML document
-html = entrylib_pages.preview_html(doc, view="record")     # the record
+html = entrylib_pages.preview_html(doc, fmt=FORMAT)                  # the paper view, as one self-contained page
+html = entrylib_pages.preview_html(doc, fmt=FORMAT, view="record")   # the record
 ```
 
-- `entrylib_pages.preview_html(doc, scores=None, view="paper", note="", paper_href=…, record_href=…)`: the page,
+- `entrylib_pages.preview_html(doc, fmt=None, scores=None, view="paper", note="", paper_href=…, record_href=…)`: the page,
   with the site's stylesheets and script inlined. Figures the claimset names by relative path (`files/figures/a.png`)
   are shown from beside the page, so write it in the folder that holds the claimset and its files; figures already
   published on EntryLib are shown from there. `scores`: the rubric's, if the caller has them.
+- `entrylib_pages.use(fmt)`: the format every page of the process is drawn with (the portal calls it once); `fmt`
+  given to `preview_html` overrides it.
 - `entrylib_pages.stylesheet()`: the page view's stylesheet (`claimset.css`).
 - `entrylib_pages.__version__`: the version of the pages.
 
