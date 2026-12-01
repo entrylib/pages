@@ -125,7 +125,10 @@ class TestPreview(unittest.TestCase):
         self.assertNotIn("#to-record#to-", paper)                   # the switch's own links are left as they are
         for view in (paper, record):
             self.assertLessEqual(view.count("data:image/png;base64,AAAA"), 1)   # each figure written once per view
-            self.assertNotIn('href="data:', view)
+            self.assertNotIn('="data:', view)                     # images, links and sets take it from the table
+        self.assertIn('data-embedded-src="f1"', paper)
+        self.assertIn('data-embedded-href="f1"', paper)              # the pop-up opens the figure from its link
+        self.assertIn(":not([data-gallery])", out)                    # "View all figures" opens them, not the record
 
     def test_a_note_under_the_bar(self):
         html = entrylib_pages.preview_html(EXAMPLE, fmt=self.fmt, note="<p>Made by claimset preview.</p>")

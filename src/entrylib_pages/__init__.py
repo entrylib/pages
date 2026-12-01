@@ -15,6 +15,7 @@ entrylib_pages.format.
 """
 
 import html as _html
+import json
 import re
 from importlib import resources
 
@@ -81,13 +82,16 @@ def preview_html(doc, fmt=None, scores=None, view="paper", note="", paper_href="
 
 # ---------- both views in one file ----------
 
-_DATA_HREF = re.compile(r' href="data:[^"]*"')
-_DATA_SRC = re.compile(r'src="(data:[^"]*)"')
-_SAME = ("<script>document.querySelectorAll('img[data-figure]').forEach(function(i){"
-         "var f=document.getElementById(i.dataset.figure);if(f)i.src=f.src;});</script>")
+#: An embedded figure, wherever a page names it: an image's source, a figure's link, a set's member (data-src).
+_DATA_ATTR = re.compile(r'(?<![\w-])(src|data-src|href)="(data:[^"]*)"')
+_FILL = ("<script>(function(){var F=%s;['src','data-src','href'].forEach(function(a){"
+         "document.querySelectorAll('[data-embedded-'+a+']').forEach(function(e){"
+         "var v=F[e.getAttribute('data-embedded-'+a)];if(v)e.setAttribute(a,v);});});})();</script>")
 
-#: In each view: a link to the other view (the switch, or "in the record" links) asks the file to show it.
-_TO_OTHER = ("<script>document.addEventListener('click',function(e){var a=e.target.closest('a[href^=\"#to-\"]');"
+
+#: In each view: a link to the other view (the switch, or "in the record" links) asks the file to show it; a link
+#: that opens a set of figures (data-gallery) opens the set, as on the site.
+_TO_OTHER = ("<script>document.addEventListener('click',function(e){var a=e.target.closest('a[href^=\"#to-\"]:not([data-gallery])');"
              "if(!a||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();e.stopPropagation();"
              "parent.postMessage({entrylibPreview:a.getAttribute('href').slice(4)},'*');},true);"
              "addEventListener('message',function(e){var id=e.data&&e.data.entrylibGo;"
@@ -108,17 +112,18 @@ _SWITCH = ("<script>(function(){var f={paper:document.getElementById('paper'),re
 
 
 def _once(html):
-    """Each figure given as a `data:` URI written once: its first image carries it, later ones take it from there by a
-    line of script; links to such figures are dropped (a browser does not open a `data:` link; the pop-up shows it)."""
-    html, seen = _DATA_HREF.sub("", html), {}
+    """Each figure given as a `data:` URI written once: the page holds them in one table, and every image, figure link
+    and member of a set of figures that shows one takes it from there by a line of script."""
+    seen = {}
 
-    def img(m):
-        if m.group(1) not in seen:
-            seen[m.group(1)] = f"cs-figure-{len(seen) + 1}"
-            return f'src="{m.group(1)}" id="{seen[m.group(1)]}"'
-        return f'data-figure="{seen[m.group(1)]}"'
-    html = _DATA_SRC.sub(img, html)
-    return html.replace("</body>", _SAME + "</body>", 1) if seen else html
+    def name(m):
+        key = seen.setdefault(m.group(2), f"f{len(seen) + 1}")
+        return f'data-embedded-{m.group(1)}="{key}"'
+    html = _DATA_ATTR.sub(name, html)
+    if not seen:
+        return html
+    table = json.dumps({k: v for v, k in seen.items()}).replace("</", "<\\/")
+    return html.replace("</body>", (_FILL % table) + "</body>", 1)
 
 
 def preview_page(doc, fmt=None, scores=None, note="", file_url=file_url):
