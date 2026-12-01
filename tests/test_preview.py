@@ -2,7 +2,9 @@
 format the caller gives (entrylib_pages.format). These tests give a stand-in format: the package needs nothing else."""
 
 import contextvars
+import html
 import json
+import re
 import unittest
 from pathlib import Path
 
@@ -105,6 +107,25 @@ class TestPreview(unittest.TestCase):
         html = entrylib_pages.preview_html(doc, fmt=self.fmt, file_url=lambda a: "data:image/png;base64,AAAA")
         self.assertIn('src="data:image/png;base64,AAAA"', html)
         self.assertNotIn('src="files/figures/f.png"', html)
+
+    def test_one_file_holds_both_views_with_a_switch(self):
+        doc = json.loads(json.dumps(EXAMPLE))
+        eid = doc["evidence"][0]["id"]
+        doc["artefacts"].append({"id": "A9", "kind": "figure", "uri": "files/figures/f.png", "shows": [eid],
+                                 "description": "A figure."})
+        out = entrylib_pages.preview_page(doc, fmt=self.fmt, file_url=lambda a: "data:image/png;base64,AAAA")
+        self.assertIn('<iframe id="paper"', out)
+        self.assertIn('<iframe id="record"', out)
+        self.assertIn('srcdoc="', out)
+        frames = dict(re.findall(r'<iframe id="(\w+)"[^>]* srcdoc="([^"]*)"', out))
+        paper, record = (html.unescape(frames[v]) for v in ("paper", "record"))
+        self.assertIn('data-view="paper"', paper)
+        self.assertIn('href="#to-record"', paper)                  # the switch shows the other view
+        self.assertIn('href="#to-paper"', record)
+        self.assertNotIn("#to-record#to-", paper)                   # the switch's own links are left as they are
+        for view in (paper, record):
+            self.assertLessEqual(view.count("data:image/png;base64,AAAA"), 1)   # each figure written once per view
+            self.assertNotIn('href="data:', view)
 
     def test_a_note_under_the_bar(self):
         html = entrylib_pages.preview_html(EXAMPLE, fmt=self.fmt, note="<p>Made by claimset preview.</p>")

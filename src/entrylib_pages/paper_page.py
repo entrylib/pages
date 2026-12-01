@@ -429,6 +429,7 @@ def preview_main(doc, *, base_url, bar, statement, scores=None, title="Confirm a
         here = set(re.findall(r'\bid="([^"]+)"', main))
         main = re.sub(r'href="#([^"]+)"',
                       lambda m: m.group(0) if m.group(1) in here or m.group(1) == "top"
+                      or f"#{m.group(1)}".startswith((paper_href, record_href))
                       else f'href="{esc(record_href)}#{m.group(1)}"', main)
     return main
 
