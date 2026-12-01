@@ -96,6 +96,16 @@ class TestPreview(unittest.TestCase):
         for uri in ("https://example.org/a.png", "../a.png", "/etc/a.png", "files/data.csv"):
             self.assertIsNone(entrylib_pages.file_url({"uri": uri}), uri)
 
+    def test_figures_from_the_caller(self):
+        doc = json.loads(json.dumps(EXAMPLE))
+        eid = doc["evidence"][0]["id"]
+        doc["artefacts"].append({"id": "A9", "kind": "figure", "uri": "files/figures/f.png", "shows": [eid],
+                                 "description": "A figure."})
+        self.assertIn('src="files/figures/f.png"', entrylib_pages.preview_html(doc, fmt=self.fmt))
+        html = entrylib_pages.preview_html(doc, fmt=self.fmt, file_url=lambda a: "data:image/png;base64,AAAA")
+        self.assertIn('src="data:image/png;base64,AAAA"', html)
+        self.assertNotIn('src="files/figures/f.png"', html)
+
     def test_a_note_under_the_bar(self):
         html = entrylib_pages.preview_html(EXAMPLE, fmt=self.fmt, note="<p>Made by claimset preview.</p>")
         self.assertIn("<p>Made by claimset preview.</p>", html)
