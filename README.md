@@ -54,6 +54,7 @@ import entrylib_pages
 from claimset.pages import FORMAT                          # what a page needs of the claimset format
 
 doc = json.load(open("paper.claimset.json"))
+html = entrylib_pages.preview_page(doc, fmt=FORMAT)                  # both views in one file, with a switch
 html = entrylib_pages.preview_html(doc, fmt=FORMAT)                  # the paper view, as one self-contained page
 html = entrylib_pages.preview_html(doc, fmt=FORMAT, view="record")   # the record
 ```
@@ -64,6 +65,10 @@ html = entrylib_pages.preview_html(doc, fmt=FORMAT, view="record")   # the recor
   claimset and its files; figures already published on EntryLib are shown from there. `file_url(artefact)` gives a
   figure's address instead (a URL or a `data:` URI, to embed it; None leaves it out). `scores`: the rubric's, if the
   caller has them.
+- `entrylib_pages.preview_page(doc, fmt=None, scores=None, note="", file_url=…)`: one file holding the paper view and
+  the record, each drawn by `preview_html` in a frame of its own, with the switch at the top of each showing the other;
+  its address keeps the view (`#record`, `#record:E13`). Figures `file_url` gives as `data:` URIs are written once per
+  view (`claimset preview` draws with it).
 - `entrylib_pages.use(fmt)`: the format every page of the process is drawn with (the portal calls it once); `fmt`
   given to `preview_html` overrides it.
 - `entrylib_pages.stylesheet()`: the page view's stylesheet (`claimset.css`).

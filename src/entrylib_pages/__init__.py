@@ -4,7 +4,8 @@ The claimset format (the `claimset` package) defines what a paper says; this pac
 portal draws its pages with it, and `claimset preview` draws the same page on the author's machine before
 submitting, so that what the author sees is what will be published.
 
-    preview_html(doc, fmt=…, scores=None, view="paper", …) -> a self-contained HTML page of the claimset as it will look
+    preview_page(doc, fmt=…, scores=None, …)         -> one self-contained HTML file: both views, with a switch
+    preview_html(doc, fmt=…, scores=None, view="paper", …) -> a self-contained HTML page of one view
     use(fmt)                                         -> the claimset format every page of this process is drawn with
     stylesheet()                                     -> the page view's stylesheet (claimset.css)
 
@@ -13,14 +14,16 @@ verifiability the platform computes, subfield names) is given by the caller: `cl
 entrylib_pages.format.
 """
 
+import html as _html
+import json
 import re
 from importlib import resources
 
 from . import page, paper_page
 from .format import FormatError, use
 
-__all__ = ["FormatError", "file_url", "preview_html", "stylesheet", "use"]
-__version__ = "0.3.0"
+__all__ = ["FormatError", "file_url", "preview_html", "preview_page", "stylesheet", "use"]
+__version__ = "0.4.0"
 
 #: EntryLib's address: figures already published there (a new version keeps them) are shown from it.
 SITE = "https://entrylib.org"
@@ -75,3 +78,71 @@ def preview_html(doc, fmt=None, scores=None, view="paper", note="", paper_href="
             f"<style>{static('site.css')}\n{stylesheet()}\n{ALONE}</style></head>"
             f"<body id=\"top\"><main id=\"content\"><div class=\"wrap\">{main}</div></main>"
             f"<script>{static('page.js')}</script></body></html>\n")
+
+
+# ---------- both views in one file ----------
+
+#: An embedded figure, wherever a page names it: an image's source, a figure's link, a set's member (data-src).
+_DATA_ATTR = re.compile(r'(?<![\w-])(src|data-src|href)="(data:[^"]*)"')
+_FILL = ("<script>(function(){var F=%s;['src','data-src','href'].forEach(function(a){"
+         "document.querySelectorAll('[data-embedded-'+a+']').forEach(function(e){"
+         "var v=F[e.getAttribute('data-embedded-'+a)];if(v)e.setAttribute(a,v);});});})();</script>")
+
+
+#: In each view: a link to the other view (the switch, or "in the record" links) asks the file to show it; a link
+#: that opens a set of figures (data-gallery) opens the set, as on the site.
+_TO_OTHER = ("<script>document.addEventListener('click',function(e){var a=e.target.closest('a[href^=\"#to-\"]:not([data-gallery])');"
+             "if(!a||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();e.stopPropagation();"
+             "parent.postMessage({entrylibPreview:a.getAttribute('href').slice(4)},'*');},true);"
+             "addEventListener('message',function(e){var id=e.data&&e.data.entrylibGo;"
+             "if(typeof id==='string'&&id)location.hash=id;});</script>")
+
+#: The file: shows one view, switches on a view's request, and keeps the view (and target) in its address.
+_SWITCH = ("<script>(function(){var f={paper:document.getElementById('paper'),record:document.getElementById('record')};"
+           "function show(v,id){if(!f[v])return;f.paper.hidden=v!=='paper';f.record.hidden=v!=='record';"
+           "if(id){var go=function(){f[v].contentWindow.postMessage({entrylibGo:id},'*');};"
+           "if(f[v].dataset.ready)go();else f[v].addEventListener('load',go,{once:true});}"
+           "history.replaceState(null,'','#'+v+(id?':'+id:''));}"
+           "f.paper.addEventListener('load',function(){f.paper.dataset.ready=1;});"
+           "f.record.addEventListener('load',function(){f.record.dataset.ready=1;});"
+           "addEventListener('message',function(e){var d=e.data&&e.data.entrylibPreview;if(typeof d!=='string')return;"
+           "var i=d.indexOf('#');show(i<0?d:d.slice(0,i),i<0?'':decodeURIComponent(d.slice(i+1)));});"
+           "var h=location.hash.slice(1),i=h.indexOf(':');show(i<0?(h||'paper'):h.slice(0,i),i<0?'':h.slice(i+1));"
+           "})();</script>")
+
+
+def _once(html):
+    """Each figure given as a `data:` URI written once: the page holds them in one table, and every image, figure link
+    and member of a set of figures that shows one takes it from there by a line of script."""
+    seen = {}
+
+    def name(m):
+        key = seen.setdefault(m.group(2), f"f{len(seen) + 1}")
+        return f'data-embedded-{m.group(1)}="{key}"'
+    html = _DATA_ATTR.sub(name, html)
+    if not seen:
+        return html
+    table = json.dumps({k: v for v, k in seen.items()}).replace("</", "<\\/")
+    return html.replace("</body>", (_FILL % table) + "</body>", 1)
+
+
+def preview_page(doc, fmt=None, scores=None, note="", file_url=file_url):
+    """The claimset `doc` as EntryLib will show it, as one HTML file: its paper view and its record, each drawn as
+    `preview_html` draws it (with its own stylesheet and script, in a frame of its own), and the switch at the top of
+    each view showing the other. The file's address keeps the view shown (`#record`, `#record:E13`). Figures that
+    `file_url` gives as `data:` URIs are written once per view, so the file is whole: it shows them wherever it is
+    opened."""
+    views = {}
+    for view in ("paper", "record"):
+        one = _once(preview_html(doc, fmt=fmt, scores=scores, view=view, note=note, paper_href="#to-paper",
+                                 record_href="#to-record", file_url=file_url))
+        views[view] = one.replace("</body>", _TO_OTHER + "</body>", 1)
+    title = page.esc((doc.get("paper") or {}).get("title") or "Preview")
+    frames = "".join(f'<iframe id="{v}" title="{v.title()}" srcdoc="{_html.escape(h, quote=True)}"'
+                     f'{" hidden" if v == "record" else ""}></iframe>' for v, h in views.items())
+    return ("<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">"
+            "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+            f"<meta name=\"robots\" content=\"noindex\"><title>Preview: {title}</title>"
+            "<style>html,body{margin:0;height:100%;background:#fff}iframe{display:block;border:0;width:100%;"
+            "height:100%}iframe[hidden]{display:none}</style></head>"
+            f"<body>{frames}{_SWITCH}</body></html>\n")
