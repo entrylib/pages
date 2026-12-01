@@ -130,6 +130,21 @@ class TestPreview(unittest.TestCase):
         self.assertIn('data-embedded-href="f1"', paper)              # the pop-up opens the figure from its link
         self.assertIn(":not([data-gallery])", out)                    # "View all figures" opens them, not the record
 
+    def test_a_support_shows_the_figures_it_names_first(self):
+        doc = json.loads(json.dumps(EXAMPLE))
+        eid = doc["evidence"][0]["id"]
+        doc["artefacts"] += [{"id": "A8", "kind": "figure", "uri": "files/figures/all.png", "shows": [eid]},
+                             {"id": "A9", "kind": "figure", "uri": "files/figures/named.png"}]
+        claim, sp = next((c, s) for c in doc["claims"] for s in c.get("support") or [] if s.get("evidence") == eid)
+        html = entrylib_pages.preview_html(doc, fmt=self.fmt)
+        block = re.search(r'<article class="pv-claim" id="%s".*?</article>' % claim["id"], html, re.S).group(0)
+        self.assertIn("figures/all.png", block)                       # without a name: the figures of the evidence
+        sp["artefacts"] = ["A9"]
+        html = entrylib_pages.preview_html(doc, fmt=self.fmt)
+        block = re.search(r'<article class="pv-claim" id="%s".*?</article>' % claim["id"], html, re.S).group(0)
+        shown = re.findall(r'<figure class="cs-figure"><a href="([^"]+)"', block)
+        self.assertEqual(shown, ["files/figures/named.png"])           # named in the support: that one
+
     def test_a_note_under_the_bar(self):
         html = entrylib_pages.preview_html(EXAMPLE, fmt=self.fmt, note="<p>Made by claimset preview.</p>")
         self.assertIn("<p>Made by claimset preview.</p>", html)

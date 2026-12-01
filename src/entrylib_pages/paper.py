@@ -302,12 +302,13 @@ class _View:
                 f'<ol class="pv-steps">{"".join(items)}</ol>{end}</details>')
 
     def evidence_block(self, c, sp, e):
-        """The observations a support entry cites, with the figures that show them; the whole of the evidence is on
-        the record page."""
+        """The observations a support entry cites, with the figures it names ("supported by Figure 15"), or else those
+        that show the observations; the whole of the evidence is on the record page."""
         P, eid, out = self.P, e["id"], []
         cited = _strs(sp.get("results"))
-        figs = self.figures(e, cited) or self.figures(e)
         every = self.figures(e)
+        named = [a for a in (P.by_id.get(x) for x in _strs(sp.get("artefacts"))) if a in every]
+        figs = named or self.figures(e, cited) or every              # the figures the support names come first
         if figs:
             gid = self.gallery(f"gal-{eid}", every)
             shown = figs[:SHOWN_FIGURES]
