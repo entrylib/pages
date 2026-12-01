@@ -20,7 +20,7 @@ from . import page, paper_page
 from .format import FormatError, use
 
 __all__ = ["FormatError", "file_url", "preview_html", "stylesheet", "use"]
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 #: EntryLib's address: figures already published there (a new version keeps them) are shown from it.
 SITE = "https://entrylib.org"
@@ -56,13 +56,14 @@ def file_url(a):
 
 
 def preview_html(doc, fmt=None, scores=None, view="paper", note="", paper_href="?view=paper",
-                 record_href="?view=record"):
+                 record_href="?view=record", file_url=file_url):
     """The claimset `doc` as EntryLib will show it, as one HTML document: its paper view (`view` "paper") or its record
     ("record"), with the site's stylesheets and script inlined; `paper_href` and `record_href` are the two views' addresses
     (two files, when the page is opened from disk). Figures the package holds are shown by their relative
     paths, so the page is written in the folder that holds the claimset and its files. `scores`: the rubric's, if
     the caller has them (`claimset score`); without them the panel shows "–". `note`: HTML under the bar. `fmt`: the
-    claimset format to draw with (`claimset.pages.FORMAT`), unless `use` gave one."""
+    claimset format to draw with (`claimset.pages.FORMAT`), unless `use` gave one. `file_url`: where a figure is
+    shown from, given its artefact (a URL, a `data:` URI, or None to leave it out); by default by its relative path."""
     from .format import using
     with using(fmt):
         main = paper_page.preview_main(doc, base_url=SITE, bar=BAR, statement=note, scores=scores, view=view,

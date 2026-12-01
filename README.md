@@ -58,10 +58,12 @@ html = entrylib_pages.preview_html(doc, fmt=FORMAT)                  # the paper
 html = entrylib_pages.preview_html(doc, fmt=FORMAT, view="record")   # the record
 ```
 
-- `entrylib_pages.preview_html(doc, fmt=None, scores=None, view="paper", note="", paper_href=…, record_href=…)`: the page,
-  with the site's stylesheets and script inlined. Figures the claimset names by relative path (`files/figures/a.png`)
-  are shown from beside the page, so write it in the folder that holds the claimset and its files; figures already
-  published on EntryLib are shown from there. `scores`: the rubric's, if the caller has them.
+- `entrylib_pages.preview_html(doc, fmt=None, scores=None, view="paper", note="", paper_href=…, record_href=…,
+  file_url=…)`: the page, with the site's stylesheets and script inlined. By default, figures the claimset names by
+  relative path (`files/figures/a.png`) are shown from beside the page, so write it in the folder that holds the
+  claimset and its files; figures already published on EntryLib are shown from there. `file_url(artefact)` gives a
+  figure's address instead (a URL or a `data:` URI, to embed it; None leaves it out). `scores`: the rubric's, if the
+  caller has them.
 - `entrylib_pages.use(fmt)`: the format every page of the process is drawn with (the portal calls it once); `fmt`
   given to `preview_html` overrides it.
 - `entrylib_pages.stylesheet()`: the page view's stylesheet (`claimset.css`).
