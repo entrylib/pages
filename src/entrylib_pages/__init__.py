@@ -23,7 +23,7 @@ from . import page, paper_page
 from .format import FormatError, use
 
 __all__ = ["FormatError", "file_url", "preview_html", "preview_page", "stylesheet", "use"]
-__version__ = "0.4.1"
+__version__ = "0.5.0"
 
 #: EntryLib's address: figures already published there (a new version keeps them) are shown from it.
 SITE = "https://entrylib.org"

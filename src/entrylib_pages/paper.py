@@ -533,7 +533,9 @@ class _View:
         kinds = {sp.get("kind") for sp in _dicts(c.get("support"))}
         how = next((word for kind, word in SUPPORT_WORDS if kind in kinds), "")
         name = self.name(cid)
-        tags = [f'<span class="pv-how pv-key">{KEY_CLAIM}</span>'] if cid in self.key else []
+        # the plan first, then key claim and the kind of support, all in one style (design §7.4, *Plan tags*)
+        tags = [pageview.plan_tag(c, f"{self.record}#{cid}")]
+        tags += [f'<span class="pv-how pv-key">{KEY_CLAIM}</span>'] if cid in self.key else []
         tags += [f'<span class="pv-how">{esc(how)}</span>'] if how else []
         # one line: "Claim C1." (a link to the claim's own page, where it has one) and the name, the tags at the
         # right (design §7.4, *A leaner paper page*)

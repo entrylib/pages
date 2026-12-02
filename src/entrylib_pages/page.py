@@ -961,17 +961,49 @@ def _date(x):
     return f"{int(m.group(3))} {MONTHS[int(m.group(2)) - 1]} {m.group(1)}"
 
 
+#: A claim's plan (claimset `planning`) as a tag: its word, its colour (a CSS class) and what it means (design §7.4,
+#: *Plan tags*). A file that gives no plan is *Unstated*.
+PLANS = {
+    "confirmatory": ("Confirmatory", "conf",
+                     "Confirmatory: tested by a decision rule fixed in a plan before the data were seen."),
+    "confirmatory_with_deviations": ("Confirmatory*", "conf",
+                                     "Confirmatory, with deviations: tested as planned, with deviations from the plan "
+                                     "that the claim's record lists."),
+    "planned_estimate": ("Planned", "plan",
+                         "Planned: a quantity whose estimation a plan fixed before the data were seen; reported, "
+                         "not tested."),
+    "exploratory": ("Exploratory", "expl",
+                    "Exploratory: a pattern read from the data after the run; it suggests a hypothesis, it does not "
+                    "test one."),
+    None: ("Unstated", "none", "Unstated: the file does not say whether this claim was planned."),
+}
+PLAN_ORDER = ("confirmatory", "confirmatory_with_deviations", "planned_estimate", "exploratory", None)
+
+
+def plan_of(c):
+    """A claim's plan as a key of PLANS (None when the file gives none, or a value this package does not know)."""
+    p = c.get("planning") if isinstance(c, dict) else None
+    return p if p in PLANS else None
+
+
+def plan_tag(c, deviations=None):
+    """The tag of a claim's plan, in the style of a heading's other tags (.pv-how). `deviations`: where the claim's
+    deviations are (its record), linked from the asterisk of *Confirmatory\**."""
+    key = plan_of(c)
+    word, cls, tip = PLANS[key]
+    inner = esc(word)
+    if key == "confirmatory_with_deviations" and deviations:
+        inner = f'Confirmatory<a href="{esc(deviations)}" title="The deviations from the plan">*</a>'
+    return f'<span class="pv-how pv-plan pv-plan-{cls}" title="{esc(tip)}">{inner}</span>'
+
+
 def _claim(P, c, principal=False):
-    head = [P.claim_id(c), esc(c.get("type"))]
+    head = [P.claim_id(c) + " " + plan_tag(c), esc(c.get("type"))]
     before, after = P.mark(c, "claim")
     # The novelty once: the site's marker gives it after the meta line ("novelty: …, by the authors", with the
     # close-match check); without one (no scores), the meta line names it.
     if NOVELTY_WORDS.get(c.get("novelty")) and "novelty" not in (after or ""):
         head.append(NOVELTY_WORDS[c["novelty"]])
-    if c.get("planning") == "confirmatory":
-        head.append("planned test")
-    elif c.get("planning") == "planned_estimate":
-        head.append("planned estimate")
     lines = [f'<p class="cs-claim-meta">{before}' + " · ".join(h for h in head if h) + f"{after}</p>",
              f'<p class="cs-statement">{P.statement(c.get("statement", ""))}</p>' + _corrected(P, c.get("id"))]
     links = []

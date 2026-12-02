@@ -137,15 +137,43 @@ def score_block(score, band, popup):
             f'<p class="small caption">{CAPTION}</p>')
 
 
-def panel_rows(scores, lights=None):
-    """The panel's first rows: Support, with the lowest claim, and Novelty (without scores: the claims by support
-    light, from the page view)."""
+def plan_rows(claims):
+    """The Support card's claims by plan (design §7.4, *Plan tags*): under a rule, one row per plan, its tag and how
+    many claims have it; a row opens a pop-up (page.js, data-popup) with the tag's meaning and those claims."""
+    from . import page as pageview
+    groups = {}
+    for c in claims or []:
+        if isinstance(c, dict) and isinstance(c.get("id"), str):
+            groups.setdefault(pageview.plan_of(c), []).append(c)
+    if not groups:
+        return ""
+    keys = [k for k in pageview.PLAN_ORDER if groups.get(k)]
+    rows, pops = [], []
+    for k in keys:
+        word, _, tip = pageview.PLANS[k]
+        pid = "plans-" + (k.replace("_", "-") if k else "unstated")
+        n = len(groups[k])
+        rows.append(f'<li title="{esc(tip)}"><a class="plan-row" href="#{pid}" data-popup="{pid}">'
+                    f'{pageview.plan_tag({"planning": k})}<span class="plan-n">{n}</span></a></li>')
+        items = "".join(f'<li><a href="#{esc(c["id"])}">{esc(c["id"])}</a> '
+                        f'{text.html(c["name"]) if isinstance(c.get("name"), str) else ""}</li>' for c in groups[k])
+        what = f"{word.rstrip('*')} claims{', with deviations' if k == 'confirmatory_with_deviations' else ''}"
+        pops.append(f'<div id="{pid}" data-name="{esc(what)} · {n}"><p>{esc(tip)}</p>'
+                    f'<ul class="plan-claims">{items}</ul></div>')
+    return (f'<ul class="plan-list" aria-label="Claims by plan">{"".join(rows)}</ul>'
+            f'<div class="cs-popup-only" hidden>{"".join(pops)}</div>')
+
+
+def panel_rows(scores, lights=None, claims=None):
+    """The panel's first rows: Support, with the lowest claim and the claims by plan (`claims`: the file's claims),
+    and Novelty (without scores: the claims by support light, from the page view)."""
     if not scores or not scores.get("paper"):
         names = {"green": "checkable", "amber": "not checkable", "red": "unsupported"}
         rows = "".join(f'<li><span class="light light-{k}"></span>{(lights or {}).get(k, 0)} {v}</li>'
                        for k, v in names.items())
         return (f'<div class="panel-row"><h2>{NAME}</h2><p class="score">–</p>'
-                f'<p class="small">{CAPTION} <a href="/about#quality">How scores are given</a></p></div>'
+                f'<p class="small">{CAPTION} <a href="/about#quality">How scores are given</a></p>'
+                f'{plan_rows(claims)}</div>'
                 f'<div class="panel-row"><h2>Claims</h2><ul class="lights">{rows}</ul></div>')
     p = scores["paper"]
     counts = {b: 0 for b in BANDS}
@@ -168,7 +196,8 @@ def panel_rows(scores, lights=None):
         lowest = (f'<p class="small lowest">Lowest claim: <a href="#{esc(p["lowest"])}">{esc(p["lowest"])}</a>, '
                   f'{esc(p["lowest_score"])}</p>')
     return (f'<div class="panel-row score-row"><h2>{NAME}</h2>'
-            + score_block(p["score"], p["band"], "score-paper") + dot_list(scores) + lowest + "</div>"
+            + score_block(p["score"], p["band"], "score-paper") + dot_list(scores) + lowest + plan_rows(claims)
+            + "</div>"
             + '<div class="panel-row novelty-row"><h2>Novelty</h2>'
             + f'<p class="small">{esc(novelty)}'
             + (f' · {esc(check)}' if check else "")
