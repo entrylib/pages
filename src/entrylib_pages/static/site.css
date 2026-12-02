@@ -686,6 +686,28 @@ pre.cmd { background: var(--panel); border: 1px solid var(--rule-light); border-
 .recent .card-summary { -webkit-line-clamp: 2; line-clamp: 2; }
 .more-papers { margin: 18px 0 8px; }
 @media (max-width: 760px) { .home-points, .publish-paths.three { grid-template-columns: minmax(0, 1fr); } }
+/* The home page (design §7.4, *Home page*): the hero alone on its row, then four cards of one shape, What EntryLib
+   gives you: an icon, who it is for, a headline, one line and one button, the buttons level at the bottom. */
+.hero:not(:has(> aside)) { grid-template-columns: minmax(0, 1fr); padding-bottom: 8px; }
+.hero:not(:has(> aside)) .lead { max-width: 46rem; }
+.audiences { margin: 24px 0 44px; }
+.audiences h2 { margin: 0 0 14px; font-size: 24px; }
+.audience-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 16px; }
+.audience { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 22px 18px;
+  background: var(--panel); border-top: 3px solid var(--accent); }
+.audience-icon { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px;
+  border-radius: 50%; background: color-mix(in srgb, var(--accent) 12%, var(--ground)); color: var(--accent); }
+.audience-icon svg { width: 24px; height: 24px; }
+.audience-for { margin: 4px 0 0; font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--muted); }
+.audience h3 { margin: 0; font-size: 21px; line-height: 1.25; }
+.audience p:not(.audience-for) { margin: 0; font-size: 16px; color: var(--muted); flex: 1; }
+.audience-go { margin-top: 6px; display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px;
+  border: 1px solid var(--accent); border-radius: 4px; font-weight: 600; text-decoration: none; }
+.audience-go:hover { background: color-mix(in srgb, var(--accent) 8%, var(--ground)); }
+.audience-go:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 760px) { .audience-cards { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .audience { padding: 18px 16px; } }
 /* .checklist: what a person checks, each an icon, a title and a line, in two columns. */
 .checklist { list-style: none; padding: 0; margin: 14px 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px; }
