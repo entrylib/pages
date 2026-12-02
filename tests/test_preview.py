@@ -130,6 +130,60 @@ class TestPreview(unittest.TestCase):
         self.assertIn('data-embedded-href="f1"', paper)              # the pop-up opens the figure from its link
         self.assertIn(":not([data-gallery])", out)                    # "View all figures" opens them, not the record
 
+    def test_each_claim_heading_starts_its_tags_with_its_plan(self):
+        doc = json.loads(json.dumps(EXAMPLE))
+        by_id = {c["id"]: c for c in doc["claims"]}
+        by_id["C2"]["planning"] = "confirmatory_with_deviations"       # the principal claim: the paper view's article
+        paper = entrylib_pages.preview_html(doc, fmt=self.fmt)
+        first = "C2"
+        head = re.search(r'<article class="pv-claim" id="%s"><h3>.*?</h3>' % first, paper, re.S).group(0)
+        tags = re.search(r'<span class="pv-tags">(.*?)</span></h3>', head, re.S).group(1)
+        self.assertTrue(tags.startswith('<span class="pv-how pv-plan pv-plan-conf"'))     # the plan, first
+        self.assertIn('Confirmatory<a href="?view=record#%s"' % first, tags)              # * leads to the deviations
+        self.assertIn('title="Confirmatory, with deviations:', tags)                       # a tooltip says what it means
+        record = entrylib_pages.preview_html(doc, fmt=self.fmt, view="record")
+        self.assertRegex(record, r'id="C2"><p class="cs-claim-meta">.*?C2.*?pv-plan-conf"')    # the record too
+        by_id["C2"]["planning"] = "exploratory"
+        paper = entrylib_pages.preview_html(doc, fmt=self.fmt)
+        self.assertRegex(paper, r'id="C2"><h3>.*?pv-plan-expl" title="Exploratory: [^"]+">Exploratory<')
+        del by_id["C2"]["planning"]
+        paper = entrylib_pages.preview_html(doc, fmt=self.fmt)
+        self.assertRegex(paper, r'id="C2"><h3>.*?pv-plan-none"[^>]*>Unstated<')              # no plan in the file
+        self.assertNotIn("planned test", record)
+
+    def test_the_support_card_counts_the_claims_by_plan_and_lists_them(self):
+        doc = json.loads(json.dumps(EXAMPLE))
+        for c in doc["claims"]:
+            c["planning"] = "exploratory"
+        doc["claims"][0]["planning"] = "planned_estimate"
+        n = len(doc["claims"])
+        paper = entrylib_pages.preview_html(doc, fmt=self.fmt)
+        card = re.search(r'<ul class="plan-list".*?</ul><div class="cs-popup-only" hidden>.*?</div></div>', paper,
+                         re.S).group(0)
+        self.assertLess(paper.index("plan-list"), paper.index("<h2>Claims</h2>") if "<h2>Claims</h2>" in paper
+                        else len(paper))                                                     # in the Support card
+        self.assertRegex(card, r'data-popup="plans-planned-estimate">.*?Planned<.*?<span class="plan-n">1</span>')
+        self.assertRegex(card, r'data-popup="plans-exploratory">.*?<span class="plan-n">%d</span>' % (n - 1))
+        pop = re.search(r'<div id="plans-planned-estimate" data-name="Planned claims · 1">(.*?)</div>', card,
+                        re.S).group(1)
+        first = doc["claims"][0]["id"]
+        self.assertIn('<a href="#%s">%s</a>' % (first, first), pop)                           # each claim, linked
+        self.assertLess(card.index("plans-planned-estimate"), card.index("plans-exploratory"))  # in a fixed order
+    def test_a_support_shows_the_figures_it_names_first(self):
+        doc = json.loads(json.dumps(EXAMPLE))
+        eid = doc["evidence"][0]["id"]
+        doc["artefacts"] += [{"id": "A8", "kind": "figure", "uri": "files/figures/all.png", "shows": [eid]},
+                             {"id": "A9", "kind": "figure", "uri": "files/figures/named.png"}]
+        claim, sp = next((c, s) for c in doc["claims"] for s in c.get("support") or [] if s.get("evidence") == eid)
+        html = entrylib_pages.preview_html(doc, fmt=self.fmt)
+        block = re.search(r'<article class="pv-claim" id="%s".*?</article>' % claim["id"], html, re.S).group(0)
+        self.assertIn("figures/all.png", block)                       # without a name: the figures of the evidence
+        sp["artefacts"] = ["A9"]
+        html = entrylib_pages.preview_html(doc, fmt=self.fmt)
+        block = re.search(r'<article class="pv-claim" id="%s".*?</article>' % claim["id"], html, re.S).group(0)
+        shown = re.findall(r'<figure class="cs-figure"><a href="([^"]+)"', block)
+        self.assertEqual(shown, ["files/figures/named.png"])           # named in the support: that one
+
     def test_a_note_under_the_bar(self):
         html = entrylib_pages.preview_html(EXAMPLE, fmt=self.fmt, note="<p>Made by claimset preview.</p>")
         self.assertIn("<p>Made by claimset preview.</p>", html)

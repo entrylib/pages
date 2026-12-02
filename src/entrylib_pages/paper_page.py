@@ -404,7 +404,7 @@ def preview_main(doc, *, base_url, bar, statement, scores=None, title="Confirm a
                if n_unclaimed else ""))
     top = ["Preview: not published yet"] + ([esc(subfield_name(d))] if subfield_name(d) else [])
     panel = (f'<aside class="panel" aria-label="About this paper">'
-             f'{score_html.panel_rows(scores, parts.get("lights"))}{_interests_row(d)}'
+             f'{score_html.panel_rows(scores, parts.get("lights"), d.get("claims"))}{_interests_row(d)}'
              '<div class="panel-row"><h2>Cite</h2><p class="small">The identifier and the citation are given when '
              "it is published.</p></div></aside>")
     view = "record" if view == "record" else "paper"

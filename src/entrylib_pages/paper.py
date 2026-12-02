@@ -302,12 +302,13 @@ class _View:
                 f'<ol class="pv-steps">{"".join(items)}</ol>{end}</details>')
 
     def evidence_block(self, c, sp, e):
-        """The observations a support entry cites, with the figures that show them; the whole of the evidence is on
-        the record page."""
+        """The observations a support entry cites, with the figures it names ("supported by Figure 15"), or else those
+        that show the observations; the whole of the evidence is on the record page."""
         P, eid, out = self.P, e["id"], []
         cited = _strs(sp.get("results"))
-        figs = self.figures(e, cited) or self.figures(e)
         every = self.figures(e)
+        named = [a for a in (P.by_id.get(x) for x in _strs(sp.get("artefacts"))) if a in every]
+        figs = named or self.figures(e, cited) or every              # the figures the support names come first
         if figs:
             gid = self.gallery(f"gal-{eid}", every)
             shown = figs[:SHOWN_FIGURES]
@@ -533,7 +534,9 @@ class _View:
         kinds = {sp.get("kind") for sp in _dicts(c.get("support"))}
         how = next((word for kind, word in SUPPORT_WORDS if kind in kinds), "")
         name = self.name(cid)
-        tags = [f'<span class="pv-how pv-key">{KEY_CLAIM}</span>'] if cid in self.key else []
+        # the plan first, then key claim and the kind of support, all in one style (design §7.4, *Plan tags*)
+        tags = [pageview.plan_tag(c, f"{self.record}#{cid}")]
+        tags += [f'<span class="pv-how pv-key">{KEY_CLAIM}</span>'] if cid in self.key else []
         tags += [f'<span class="pv-how">{esc(how)}</span>'] if how else []
         # one line: "Claim C1." (a link to the claim's own page, where it has one) and the name, the tags at the
         # right (design §7.4, *A leaner paper page*)
