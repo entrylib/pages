@@ -135,6 +135,9 @@ main { min-height: 60vh; }
 .claim-example .ex-tags a:hover { text-decoration: underline; }
 .claim-example .ex-statement { margin: 0 0 12px; line-height: 1.45; }
 .claim-example .ex-more { font-size: 14px; white-space: nowrap; }
+/* a formula wider than the box scrolls in it, as on a phone; a long word breaks */
+.claim-example h2, .claim-example .ex-statement, .claim-example .ex-limit { overflow-wrap: anywhere; }
+.claim-example math { display: inline-block; max-width: 100%; overflow-x: auto; overflow-y: hidden; vertical-align: middle; }
 .claim-example .ex-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 10px; }
 .claim-example .ex-label, .claim-example .ex-limit .k { font-size: 13px; color: var(--muted); }
 .claim-example .ex-label { margin-right: 2px; }
