@@ -199,7 +199,7 @@ details.notice[open] summary { margin-bottom: 4px; }
 .entry > .cs-body { grid-area: body; }
 .entry > .toc-bar { grid-area: bar; }
 @media (max-height: 700px) { .entry > .panel { position: static; } }
-/* The paper view (design §7.4, *One column of text*): the header with the Summary and, directly below it, the claims
+/* The write-up (design §7.4, *One column of text*): the header with the Summary and, directly below it, the claims
    are one column of text, with one left edge and one width; the panel and under it the contents are in a rail to
    its right (.entry-rail). The panel stays at the top; the contents stay in view below the site's header (sticky,
    and scrolling on their own when taller than the screen: the rules above and claimset.css), so the rail is as tall
@@ -214,7 +214,7 @@ details.notice[open] summary { margin-bottom: 4px; }
 .entry-rail > .toc-bar { grid-area: bar; }
 @media (max-width: 860px) { .entry-rail > .panel .panel-row { flex: 1 1 180px; } }      /* as the record's panel */
 @media (min-width: 861px) {
-  .entry[data-view="paper"] { grid-template-columns: minmax(0, var(--text-width)) var(--rail-width); grid-template-rows: auto 1fr;
+  .entry[data-view="write-up"] { grid-template-columns: minmax(0, var(--text-width)) var(--rail-width); grid-template-rows: auto 1fr;
     grid-template-areas: "head rail" "body rail"; justify-content: space-between; }
   /* The record (design §7.4, *The record*): the same rail, the panel and under it the contents, to the right of a
      body that keeps the page's width for its tables. */
@@ -561,8 +561,8 @@ details.more > summary { cursor: pointer; font-weight: 600; font-size: 19px; }
 
 /* ---- Layouts and parts shared across the site (design §7.4, *Layouts*) -------------------------------------------
    Widths: --site-width (the header, footer and every page's outer box, .wrap), --text-width (one column of text: a
-   paper, a fixed page, a prose page) and --rail-width (the rail beside that column: the panel and On this page).
-   Layouts: a paper's page (.entry[data-view="paper"]) and every fixed page (.page-text, the same grid: its title,
+   write-up, a fixed page, a prose page) and --rail-width (the rail beside that column: the panel and On this page).
+   Layouts: an entry's page (.entry[data-view="write-up"]) and every fixed page (.page-text, the same grid: its title,
    then one column of text with On this page in the rail); the home page and Read, the site's full width.
    Parts, for any page: .copy-box (a line to copy, with .copy-intro, .copy-line, .copy-row, .copy-note; .quiet for a
    secondary one), .alt-path (one line to another way), .band (a tinted section, with .band-note), .timeline (who
@@ -675,7 +675,7 @@ pre.cmd { background: var(--panel); border: 1px solid var(--rule-light); border-
   padding: 10px 14px; margin: 0; font-size: 16px; max-width: 36rem; }
 .addresses td:first-child code { white-space: nowrap; overflow-wrap: normal; }   /* AI connector: one address a line */
 /* The home page (design §7.4, *Home page*): three points under the lead, three paths with icons, and the recent
-   papers with two lines of summary each. */
+   entries with two lines of summary each. */
 .home-points { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 6px 0 18px; }
 .home-points > div { display: flex; align-items: center; gap: 8px; }
 .home-points svg { margin: 0; width: 22px; height: 22px; }
@@ -684,7 +684,7 @@ pre.cmd { background: var(--panel); border: 1px solid var(--rule-light); border-
 .publish-paths.three a { display: grid; grid-template-columns: 26px minmax(0, 1fr); column-gap: 10px; }
 .publish-paths.three svg { width: 24px; height: 24px; color: var(--accent); grid-row: span 2; margin-top: 2px; }
 .recent .card-summary { -webkit-line-clamp: 2; line-clamp: 2; }
-.more-papers { margin: 18px 0 8px; }
+.more-entries { margin: 18px 0 8px; }
 @media (max-width: 760px) { .home-points, .publish-paths.three { grid-template-columns: minmax(0, 1fr); } }
 /* The home page (design §7.4, *Home page*): the hero alone on its row, then four cards of one shape, What EntryLib
    gives you: an icon, who it is for, a headline, one line and one button, the buttons level at the bottom. */
@@ -717,7 +717,7 @@ pre.cmd { background: var(--panel); border: 1px solid var(--rule-light); border-
 .checklist strong { display: block; font-size: 16px; }
 .checklist span { font-size: 14px; color: var(--muted); line-height: 1.4; }
 /* .scale: bands of a score, one coloured segment each, as wide as its range; .legend: dots, each a word and a few
-   more; .boxes: small boxes in two columns (not .cards, the lists of papers), each a label chip and a line; .id-parts: an identifier taken apart, each
+   more; .boxes: small boxes in two columns (not .cards, the lists of entries), each a label chip and a line; .id-parts: an identifier taken apart, each
    part coloured and named under it. */
 .scale { display: grid; grid-template-columns: 60fr 20fr 21fr; margin: 14px 0 6px; border-radius: 6px; overflow: hidden;
   font-size: 14px; }
@@ -770,7 +770,7 @@ pre.cmd { background: var(--panel); border: 1px solid var(--rule-light); border-
   .entry > .panel { max-height: calc(100vh - var(--head) - 32px); overflow-y: auto; overscroll-behavior: contain; }
 }
 
-/* The consent page's preview (design §4.2): the paper as it will be published, under a bar that keeps the Confirm
+/* The consent page's preview (design §4.2): the entry as it will be published, under a bar that keeps the Confirm
    button in view while the guarantor reads. */
 .preview-bar { position: sticky; top: var(--head); z-index: 25; display: flex; flex-wrap: wrap; align-items: center;
   justify-content: space-between; gap: 8px 16px; padding: 10px 16px; background: var(--warn-bg);
@@ -796,13 +796,13 @@ form.inline { display: inline; margin-left: 8px; }
     padding: 0 8px; }
 }
 
-/* The two views of a paper (design §7.4, Paper view): the switch at the top of both. */
+/* The two views of an entry (design §7.4, Write-up): the switch at the top of both. */
 .view-switch { display: inline-flex; margin: 0 0 12px; border: 1px solid var(--rule); border-radius: 5px; overflow: hidden; }
 .view-switch a { padding: 5px 16px; font-size: 15px; font-weight: 600; text-decoration: none; color: var(--accent); background: var(--ground); }
 .view-switch a[aria-current] { background: var(--accent); color: var(--ground); }
 .view-switch a:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; }
 
-/* The paper view (paper.py): terms, then the claims in reading order, each with what supports it. */
+/* The write-up (writeup.py): terms, then the claims in reading order, each with what supports it. */
 .pv-document { margin: 12px 0 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .pv-lead { margin: 0 0 14px; display: flex; justify-content: flex-end; }
 .pv-open-all { margin-left: auto; }
@@ -817,7 +817,7 @@ form.inline { display: inline; margin-left: 8px; }
 .pv-term:target { background: var(--cs-target, var(--panel)); }
 .pv-claim { display: flex; flex-direction: column; gap: 12px; padding: 24px 0 6px; border-top: 1px solid var(--rule-light); }
 .pv-section > .pv-claim:first-of-type { border-top: 0; padding-top: 6px; }
-/* A section of the paper (claimset §3.1): its title over its claims, an h2 of the page's size (26px), with the
+/* A section of the claimset (claimset §3.1): its title over its claims, an h2 of the page's size (26px), with the
    claims' headings (h3, 20px) under it. Named with its section, so that claimset.css's rules for the headings of a
    section do not outrank it: until 18 November 2026 one did, and the heading was smaller than a claim's. */
 .pv-section > .pv-sec { margin: 34px 0 6px; padding-top: 20px; border-top: 2px solid var(--ink); font-size: 26px;
@@ -837,7 +837,7 @@ form.inline { display: inline; margin-left: 8px; }
 .pv-assumes .pv-label { margin-right: 6px; }
 .pv-claim > h3 + .pv-defs, .pv-claim > h3 + .pv-assumes { margin-top: 10px; }
 .pv-claim-link { color: inherit; text-decoration: none; border-bottom: 1px solid var(--rule); }
-/* A claim's heading in the colour of its Support band, link included (design §7.4, *A leaner paper page*) */
+/* A claim's heading in the colour of its Support band, link included (design §7.4, *A leaner entry page*) */
 .pv-head-text.band-high { color: var(--high); }
 .pv-head-text.band-medium { color: var(--medium); }
 .pv-head-text.band-low { color: var(--low); }
@@ -937,7 +937,7 @@ form.inline { display: inline; margin-left: 8px; }
 .pv-toc-fold > summary { cursor: pointer; font-size: 14px; color: var(--muted); line-height: 1.6; }
 .pv-toc-fold > summary:hover { color: var(--ink); }
 .pv-toc-fold[open] > summary { margin-bottom: 2px; }
-/* The paper's sections in the contents (design §7.4, *Sections*): the title opens the list of the section's claims
+/* The claimset's sections in the contents (design §7.4, *Sections*): the title opens the list of the section's claims
    (closed until the reader opens it; page.js never does), and the arrow beside it leads to the section's heading.
    The arrow is outside the title's <summary>, placed on its first line: a link inside a summary is a button in a
    button. A long title wraps, under itself and not under its marker. page.js marks the entry of the section being
@@ -965,7 +965,7 @@ form.inline { display: inline; margin-left: 8px; }
   .toc-js .pv-toc-sec > details > summary { padding-top: 13px; padding-bottom: 13px; padding-right: 48px; }
   .toc-js .cs-toc a.pv-toc-go { width: 44px; padding: 0; }
   .toc-js .pv-toc-here::before { top: 14px; }
-  /* the bar names the section being read: one line, however long the paper's title of it */
+  /* the bar names the section being read: one line, however long the claimset's title of it */
   .toc-js .toc-bar > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .toc-js .toc-bar::after { flex: none; margin-left: 8px; }
 }
@@ -980,7 +980,7 @@ dialog.rows .popup-body { max-height: 90vh; overflow: auto; padding: 20px 64px 2
 @media (max-width: 640px) { dialog.rows .popup-body { max-height: 100%; height: 100%; padding: 16px 56px 16px 16px; } }
 .pv-claim figcaption, .pv-claim .pv-more, dialog.zoom figcaption { overflow-wrap: anywhere; }
 
-/* Printing the paper view (design §7.4, *Printing*): the paper as a document. Everything that is for moving about
+/* Printing the write-up (design §7.4, *Printing*): the entry as a document. Everything that is for moving about
    the site goes; the text takes the page's width; proofs, terms and tables are open (page.js opens them); a claim's
    heading stays with its statement, and a term, a figure or a formula is not cut by a page break. */
 .pv-print-id, .pv-print-score { display: none; }
@@ -999,7 +999,7 @@ dialog.rows .popup-body { max-height: 90vh; overflow: auto; padding: 20px 64px 2
   .pv-print-score strong { font-size: 13pt; font-weight: 700; }
   .pv-print-id a { text-decoration: underline !important; }
   .wrap { max-width: none; padding: 0; }
-  .entry, .entry[data-view="paper"], .entry[data-rail] { display: block; }
+  .entry, .entry[data-view="write-up"], .entry[data-rail] { display: block; }
   .entry > .cs-body { max-width: none; }
   .cs-title { font-size: 20pt; }
   .cs-section { margin-top: 18pt; padding-top: 10pt; }
@@ -1027,8 +1027,8 @@ dialog.rows .popup-body { max-height: 90vh; overflow: auto; padding: 20px 64px 2
 }
 /* Your submissions (design §4.2): its sections beside a menu, as a specification's; a published paper's row. */
 .submissions .entry-header h1 { margin: 0 0 8px; }
-/* Your submissions' contents (design §4.2): Waiting for you and Published open the list of their papers by name, as
-   the paper view's sections open their claims; at the top of the contents they read as its other entries. */
+/* Your submissions' contents (design §4.2): Waiting for you and Published open the list of their claimsets by name, as
+   the write-up's sections open their claims; at the top of the contents they read as its other entries. */
 .submissions .cs-toc > ol > .pv-toc-sec > details > summary { color: var(--accent); padding-top: 0; padding-bottom: 0; }
 .submissions .cs-toc > ol > .pv-toc-sec > a.pv-toc-go { padding: 0; line-height: 2; }
 .pub-toc { list-style: none; margin: 2px 0 10px 15px; padding: 0; font-size: 14px; display: grid; gap: 4px; }

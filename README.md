@@ -7,16 +7,17 @@
 [![Python versions](https://img.shields.io/pypi/pyversions/entrylib-pages)](https://pypi.org/project/entrylib-pages/)
 
 How [EntryLib](https://entrylib.org) shows the [claimsets](https://github.com/entrylib/claimset) it publishes: the
-page of a paper, as entrylib.org draws it. The portal (https://github.com/entrylib/portal) draws its pages with this
-package, and `claimset preview` draws the same page on the author's machine before a claimset is submitted, so that
-what the author sees is what will be published.
+page of a research entry, as entrylib.org draws it. A claimset is the open format a study is written in; once it passes
+validation and its guarantor confirms it, EntryLib publishes it as an entry. The portal
+(https://github.com/entrylib/portal) draws its pages with this package, and `claimset preview` draws the same page on
+the author's machine before a claimset is submitted, so that what the author sees is what will be published.
 
 ## What it draws
 
-- **The paper view**: the claims in reading order under the paper's sections, each with its evidence, proof or
+- **The write-up**: the claims in reading order under the claimset's sections, each with its evidence, proof or
   figures, the terms it uses and the assumptions it rests on.
 - **The record**: every object of the claimset by kind (claims, evidence, definitions, assumptions, limitations,
-  artefacts, references), to check what the paper rests on.
+  artefacts, references), to check what the entry rests on.
 - **The panel and the contents**: the Support score and its parts when they are given (the scores are computed by
   [EntryLib's rubric](https://github.com/entrylib/rubric), not here), the claims by kind, conflicts of interest, and
   the sections of the page.
@@ -24,7 +25,7 @@ what the author sees is what will be published.
 The format, its validation and the plain-text reading view for models belong to the `claimset` package, which
 depends on this one; this package is EntryLib's presentation of it, with the site's stylesheet and script, and imports
 no claimset code. What a page needs of the format (how values are written, the verifiability the platform computes,
-subfield names) is given by the caller as one object, `claimset.pages.FORMAT`
+subfield names, a file's study and entry) is given by the caller as one object, `claimset.pages.FORMAT`
 ([format.py](https://github.com/entrylib/pages/blob/main/src/entrylib_pages/format.py) describes it).
 
 ## Install
@@ -42,8 +43,8 @@ Before submitting a claimset, see it as EntryLib will show it, with the
 [claimset](https://pypi.org/project/claimset/) command-line tool:
 
 ```bash
-claimset preview paper.claimset.json      # the paper view and the record, written beside the file, and opened
-claimset preview paper.zip --no-open      # a submission package: unpacked beside it, so its figures show
+claimset preview study.claimset.json      # the write-up and the record, written beside the file, and opened
+claimset preview study.zip --no-open      # a submission package: unpacked beside it, so its figures show
 ```
 
 From Python:
@@ -53,21 +54,21 @@ import json
 import entrylib_pages
 from claimset.pages import FORMAT                          # what a page needs of the claimset format
 
-doc = json.load(open("paper.claimset.json"))
+doc = json.load(open("study.claimset.json"))
 html = entrylib_pages.preview_page(doc, fmt=FORMAT)                  # both views in one file, with a switch
-html = entrylib_pages.preview_html(doc, fmt=FORMAT)                  # the paper view, as one self-contained page
+html = entrylib_pages.preview_html(doc, fmt=FORMAT)                  # the write-up, as one self-contained page
 html = entrylib_pages.preview_html(doc, fmt=FORMAT, view="record")   # the record
 ```
 
-- `entrylib_pages.preview_html(doc, fmt=None, scores=None, view="paper", note="", paper_href=…, record_href=…,
-  file_url=…)`: the page, with the site's stylesheets and script inlined. By default, figures the claimset names by
+- `entrylib_pages.preview_html(doc, fmt=None, scores=None, view="write-up", note="", writeup_href=…, record_href=…,
+  file_url=…)`: the page of one view (`view` "write-up" or "record"), with the site's stylesheets and script inlined. By default, figures the claimset names by
   relative path (`files/figures/a.png`) are shown from beside the page, so write it in the folder that holds the
   claimset and its files; figures already published on EntryLib are shown from there. `file_url(artefact)` gives a
   figure's address instead (a URL or a `data:` URI, to embed it; None leaves it out). `scores`: the rubric's, if the
   caller has them.
-- `entrylib_pages.preview_page(doc, fmt=None, scores=None, note="", file_url=…)`: one file holding the paper view and
+- `entrylib_pages.preview_page(doc, fmt=None, scores=None, note="", file_url=…)`: one file holding the write-up and
   the record, each drawn by `preview_html` in a frame of its own, with the switch at the top of each showing the other;
-  its address keeps the view (`#record`, `#record:E13`). Figures `file_url` gives as `data:` URIs are written once per
+  its address keeps the view (`#write-up`, `#record`, `#record:E13`). Figures `file_url` gives as `data:` URIs are written once per
   view (`claimset preview` draws with it).
 - `entrylib_pages.use(fmt)`: the format every page of the process is drawn with (the portal calls it once); `fmt`
   given to `preview_html` overrides it.

@@ -1,4 +1,4 @@
-"""The paper's page as EntryLib shows it: the paper view and the record of a claimset, and the preview of one not yet
+"""An entry's page as EntryLib shows it: the write-up and the record of a claimset, and the preview of one not yet
 published (design §7.4 of the portal). Moved here from the portal's site.py so that the portal and `claimset preview`
 draw the same page; the portal wraps it in its own chrome (header, footer, routes)."""
 
@@ -6,7 +6,7 @@ import json
 import re
 
 from . import page as pageview
-from . import paper as paperview
+from . import writeup as writeupview
 from . import format as fmt
 from . import refs, score_html
 from . import text as textview
@@ -16,7 +16,7 @@ from .text import html as plain_html
 
 def subfield_name(doc):
     """The name of the claimset's OpenAlex subfield (classification.subfield, `openalex:subfields/1803`), or None."""
-    c = doc["paper"].get("classification")
+    c = fmt.study_of(doc).get("classification")
     sub = c.get("subfield") if isinstance(c, dict) else None
     if not isinstance(sub, str):
         return None
@@ -34,7 +34,7 @@ def _split_name(name):
 
 
 def _source(doc):
-    cf = doc["paper"].get("converted_from")
+    cf = fmt.study_of(doc).get("converted_from")
     if not isinstance(cf, dict) or not cf.get("source_id"):
         return None
     sid = str(cf["source_id"])
@@ -42,7 +42,7 @@ def _source(doc):
 
 
 def _source_authors(doc):
-    cf = doc["paper"].get("converted_from")
+    cf = fmt.study_of(doc).get("converted_from")
     names = [_split_name(a.get("name"))[0] for a in (cf or {}).get("source_authors") or [] if isinstance(a, dict)]
     names = [n for n in names if n]
     if len(names) > 3:
@@ -51,8 +51,8 @@ def _source_authors(doc):
 
 
 def _summary(doc):
-    """The authors' plain-language summary (claimset spec v0.41 §3.1, `paper.summary`), or None."""
-    text = (doc.get("paper") or {}).get("summary")
+    """The authors' plain-language summary (claimset §3.1, `study.summary`; `paper.summary` before v0.47), or None."""
+    text = fmt.study_of(doc).get("summary")
     return " ".join(text.split()) if isinstance(text, str) and text.strip() else None
 
 
@@ -80,7 +80,7 @@ def _origin_line(doc, origin, lab):
 
 
 def own_paper_line(href, what):
-    """The line on a paper its authors converted (design §7.4, *A leaner paper page*): "Converted from the authors'
+    """The line on an entry its authors converted from their paper (design §7.4, *A leaner entry page*): "Converted from the authors'
     LaTeX draft (October 2026)", the source as the link and its full description on hover. The short name is the
     kind of source and its date in brackets, taken from the description when it has them ("LaTeX source of the draft
     '…' (October 2026)"); otherwise the description as it is."""
@@ -109,7 +109,7 @@ def _interests_row(doc):
     """Who did the work and why, beside the score (design §7.6): the competing interests and funding the authors
     declare (claimset §3.1), shown, not scored. Only what is declared, in a line or two; a long statement opens
     in full on request."""
-    dec = (doc.get("paper") or {}).get("declarations")
+    dec = fmt.study_of(doc).get("declarations")
     dec = dec if isinstance(dec, dict) else {}
     interests = dec.get("competing_interests")
     interests = " ".join(interests.split()) if isinstance(interests, str) and interests.strip() else ""
@@ -156,7 +156,7 @@ def number(v):
 TOC_TOP = '<li><a class="toc-top" href="#top">\u2191 Top</a></li>'
 
 
-#: Icons for the people and agents who wrote a paper (inline SVG: no image to load), in the text's colour, each named
+#: Icons for the people and agents who wrote a claimset (inline SVG: no image to load), in the text's colour, each named
 #: for screen readers and on hover. Guarantors are named without one (design §7.4).
 ICON = {
     "agent": ('<svg class="who-icon" viewBox="0 0 16 16" width="15" height="15" role="img" aria-label="AI agent">'
@@ -182,7 +182,7 @@ def person(c, where, models=None):
     the file is escaped."""
     orcid = c.get("orcid") if isinstance(c.get("orcid"), str) and ORCID_ID.fullmatch(c["orcid"]) else None
     name = esc(c.get("name") or ("an AI agent" if c.get("type") == "agent" else ""))
-    verified = (' orcid-verified" title="ORCID verified: they signed in with this ORCID iD to publish the paper'
+    verified = (' orcid-verified" title="ORCID verified: they signed in with this ORCID iD to publish the entry'
                 if where == "guarantor" else "")
     ident = (f' <span class="orcid-wrap">(<a class="orcid{verified}" '
              f'href="https://orcid.org/{orcid}">{orcid}</a>)</span>') if orcid else ""
@@ -200,8 +200,8 @@ def person(c, where, models=None):
 
 
 def _agents(agents, models=None):
-    """The agents a paper was written with, each name once with all its labels ("Claude Opus 5.5 · drafting,
-    correction"; design §7.4, *A leaner paper page*), in the order they first appear; the harness on hover."""
+    """The agents a claimset was written with, each name once with all its labels ("Claude Opus 5.5 · drafting,
+    correction"; design §7.4, *A leaner entry page*), in the order they first appear; the harness on hover."""
     groups = {}
     for c in agents:
         groups.setdefault(pageview.agent_name(c, models), []).append(c)
@@ -222,7 +222,7 @@ def _agents(agents, models=None):
 
 def byline(role, people, models=None):
     """The header's lines of people (claimset's render_parts `byline`, design §7.4): the guarantor as the responsible
-    researcher, then people as authors and AI agents as what the paper was written with. A converted claimset's
+    researcher, then people as authors and AI agents as what the claimset was written with. A converted claimset's
     source authors keep the package's line."""
     if role == "guarantor":
         return "Responsible researcher: " + ", ".join(person(g, "guarantor") for g in people)
@@ -245,7 +245,7 @@ def render(doc, file_url=None, ref_text=None, scores=None, pages=(), claim=None)
     design §7.6) and which claims link to a page of their own (`pages`, the current version's principal claims,
     design §7.8). `claim`: the one claim a claim's page shows, whose main evidence keeps its small tables open
     (design §7.4, *Tables*)."""
-    key = refs.url_key(doc["paper"]["id"])
+    key = refs.url_key(fmt.entry_of(doc).get("id"))
     extra = {"ref_text": ref_text} if ref_text else {}
     if claim is not None:
         extra["claim"] = claim
@@ -259,7 +259,7 @@ def render(doc, file_url=None, ref_text=None, scores=None, pages=(), claim=None)
 
 def contents(sections, more="", doc=None):
     """The contents of a page: back to the top, then the package's sections (id, title, count) and `more`. With
-    `doc`, Evidence counts its evidence and its arguments apart, as the paper's card does (UX audit, issue 9)."""
+    `doc`, Evidence counts its evidence and its arguments apart, as the entry's card does (UX audit, issue 9)."""
     def count(sid, c):
         warrants = len((doc or {}).get("warrants") or [])
         if sid == "evidence" and warrants and isinstance(c, int) and c > warrants:
@@ -272,14 +272,14 @@ def contents(sections, more="", doc=None):
 
 
 def not_claimed(doc):
-    """The section *Not claimed* (design §7.6): the paper's planned proofs that give no claim of their own and went into
+    """The section *Not claimed* (design §7.6): the claimset's planned proofs that give no claim of their own and went into
     no claim (claimset §3.1.1, `exploration.not_claimed` without `into`), one item each; those with `into` are shown
     under their claims (page.earlier_block). (html, count of what it lists); ("", 0) when it lists nothing."""
     entries = pageview.not_claimed_entries(doc)
     items = [x for x in entries if not x.get("into")]
     if not items:
         return "", 0
-    P = pageview._Paper(doc)
+    P = pageview._Claimset(doc)
     under = (" Earlier wordings and merged hypotheses are shown under their claims."
              if len(items) < len(entries) else "")
     return ('<section class="cs-section" id="not-claimed"><h2>Not claimed</h2><p class="small">Planned proofs that '
@@ -290,33 +290,37 @@ def not_claimed(doc):
             len(items))
 
 
-def view_switch(key, view, paper_href=None, record_href=None, what="paper"):
-    """The two views of a paper's current version (design §7.4, *Paper view*): the paper, to read the argument, and
-    the record, to check it. `view`: the one this page is. A preview gives its own two addresses (design §4.2); a
-    claim's page (`what` "claim") its own (§7.4, *A leaner paper page*)."""
-    def one(name, href, tip):
-        here = ' aria-current="page"' if view == name.lower() else ""
+#: The views of an entry's page: its write-up, to read the argument, and its record, to check it (design §7.4).
+VIEWS = ("write-up", "record")
+
+
+def view_switch(key, view, writeup_href=None, record_href=None, what="entry"):
+    """The two views of an entry's current version (design §7.4, *Write-up*): the write-up, to read the argument, and
+    the record, to check it. `view`: the one this page is, "write-up" or "record". A preview gives its own two
+    addresses (design §4.2); a claim's page (`what` "claim") its own (§7.4, *A leaner entry page*)."""
+    def one(name, value, href, tip):
+        here = ' aria-current="page"' if view == value else ""
         return f'<a href="{esc(href)}"{here} title="{tip}">{name}</a>'
     claim = what == "claim"
     return (f'<nav class="view-switch" aria-label="Views of this {what}">'
-            + one("Paper", paper_href or f"/p/{key}", "The claim as the paper shows it" if claim
+            + one("Write-up", "write-up", writeup_href or f"/p/{key}", "The claim as the write-up shows it" if claim
                   else "The claims in reading order, each with its proof or evidence")
-            + one("Record", record_href or f"/p/{key}/record", "The claim and everything it rests on" if claim
-                  else "Every object of the claimset: definitions, claims, evidence, artefacts")
+            + one("Record", "record", record_href or f"/p/{key}/record", "The claim and everything it rests on"
+                  if claim else "Every object of the claimset: definitions, claims, evidence, artefacts")
             + "</nav>")
 
 
-#: The sections of the record page that the paper view keeps as they are, after its own.
-PAPER_KEEPS = ("assumptions", "limitations", "questions", "references")
+#: The sections of the record page that the write-up keeps as they are, after its own.
+WRITEUP_KEEPS = ("assumptions", "limitations", "questions", "references")
 
 
-def _paper_body(doc, parts, record, more, *, file_url=None, ref_text=None, scores=None, claim_url=None):
-    """The paper view's own part (design §7.4, *Paper view*), for a published paper and for a preview (§4.2):
+def _writeup_body(doc, parts, record, more, *, file_url=None, ref_text=None, scores=None, claim_url=None):
+    """The paper view's own part (design §7.4, *Write-up*), for a published paper and for a preview (§4.2):
     (the opening: the Summary that stands with the header; the contents; the sections from the Summary on, in
-    order, as a list of HTML; `paper.render`'s result, whose `extra` the page appends). `parts`: the record's
+    order, as a list of HTML; `writeup.render`'s result, whose `extra` the page appends). `parts`: the record's
     `render_parts`; `record`: the address of the record of the same version; `more`: the contents' entries after
     the sections (Score, Not claimed, Versions)."""
-    view = paperview.render(doc, record, file_url=file_url, ref_text=ref_text, number=number, scores=scores,
+    view = writeupview.render(doc, record, file_url=file_url, ref_text=ref_text, number=number, scores=scores,
                             claim_url=claim_url)
     blocks = dict(parts.get("blocks") or {})
     titles = {sid: (title, c) for sid, title, c in parts.get("sections") or []}
@@ -334,7 +338,7 @@ def _paper_body(doc, parts, record, more, *, file_url=None, ref_text=None, score
             title = PAGE_SECTIONS.get(sid, old)
             body.append(_retitle(blocks[sid], old, title))
             shown.append((sid, title, c, ""))
-    # No Highlights: the paper view marks the highlighted claims where they stand ("key claim"), and nowhere else.
+    # No Highlights: the write-up marks the highlighted claims where they stand ("key claim"), and nowhere else.
     # The Summary stands with the header and the claims follow directly below it, in one column of text; the panel
     # and under it the contents are in a rail to its right (decided 18 November 2026).
     keep("summary")
@@ -359,7 +363,7 @@ def _paper_body(doc, parts, record, more, *, file_url=None, ref_text=None, score
         body.append(block)
         inner = ""
         if sid == "claims" and view.get("parts"):
-            # The paper's sections (design §7.4, *Sections*): each an entry whose title opens the list of its claims,
+            # The claimset's sections (design §7.4, *Sections*): each an entry whose title opens the list of its claims,
             # closed until the reader opens it; the arrow beside the title leads to the section's heading. Every
             # claim is under its section, so there is no list of all the claims by name.
             inner = '<ol class="pv-toc-parts">' + "".join(
@@ -369,12 +373,12 @@ def _paper_body(doc, parts, record, more, *, file_url=None, ref_text=None, score
                 for pid, t, cids in view["parts"]) + "</ol>"
         elif sid == "claims" and names:                  # no sections: the claims by name, in the contents
             cids = re.findall(r'<article class="pv-claim" id="(C[0-9]+)"', block)
-            # folded: a paper may have dozens of claims, and the contents would run off the screen
+            # folded: a claimset may have dozens of claims, and the contents would run off the screen
             inner = f'<details class="pv-toc-fold"><summary>The claims by name</summary>{by_name(cids)}</details>'
         shown.append((sid, title, c, inner))
-    for sid in PAPER_KEEPS:
+    for sid in WRITEUP_KEEPS:
         keep(sid)
-    # the corrections are not a section of the paper view: its links to them (the header's places, a claim's "Why")
+    # the corrections are not a section of the write-up: its links to them (the header's places, a claim's "Why")
     # open each in a pop-up (page.js), which shows it from here
     if "corrections" in blocks:
         body.append(_popup_only(parts, "corrections"))
@@ -385,30 +389,33 @@ def _paper_body(doc, parts, record, more, *, file_url=None, ref_text=None, score
     return opening, nav, body, view
 
 
-def preview_main(doc, *, base_url, bar, statement, scores=None, title="Confirm a submission", view="paper",
-                 paper_href="?", record_href="?view=record", file_url=None):
+def preview_main(doc, *, base_url, bar, statement, scores=None, title="Confirm a submission", view="write-up",
+                 writeup_href="?", record_href="?view=record", file_url=None):
     """The consent page (design §4.2): the claimset's page as it will be published, from the same parts as a published
-    one, marked as a preview. As on a published paper, it opens on the paper view (`view` "paper": the claims in
+    one, marked as a preview. As on a published entry, it opens on the write-up (`view` "write-up": the claims in
     reading order, each with its proof or evidence, §7.4) and its switch leads to the record (`view` "record": every
-    object by kind, with the Score), each at its own address on the consent page (`paper_href`, `record_href`). `bar`
+    object by kind, with the Score), each at its own address on the consent page (`writeup_href`, `record_href`). `bar`
     is HTML: the Confirm button, or what has to come first, kept at the top while the guarantor reads; `statement` is
     HTML: what confirming means. A preview has no identifier, version, citation or files of its own yet: it shows
     none, and links to no claim page. `file_url`: where its figures are shown from (previews.file_url)."""
     d = json.loads(json.dumps(doc))
-    p = d.setdefault("paper", {})
-    p.setdefault("id", PREVIEW_ID)                       # the renderer names claims by it; a preview links nowhere
+    # the renderer names claims by the entry's identifier; a preview has none yet, so it takes one that links nowhere
+    # (in a file of v0.46 or earlier, the identifier is `paper.id`; from v0.47, `entry.id`)
+    holder = d["paper"] if isinstance(d.get("paper"), dict) else d.setdefault("entry", {})
+    if isinstance(holder, dict):
+        holder.setdefault("id", PREVIEW_ID)
     parts = render(d, file_url, None, scores, ())
     unclaimed, n_unclaimed = not_claimed(d)
     more = (('<li><a href="#score">Score</a></li>' if scores else "")
             + (f'<li><a href="#not-claimed">Not claimed</a> <span class="count">{n_unclaimed}</span></li>'
                if n_unclaimed else ""))
     top = ["Preview: not published yet"] + ([esc(subfield_name(d))] if subfield_name(d) else [])
-    panel = (f'<aside class="panel" aria-label="About this paper">'
+    panel = (f'<aside class="panel" aria-label="About this entry">'
              f'{score_html.panel_rows(scores, parts.get("lights"), d.get("claims"))}{_interests_row(d)}'
              '<div class="panel-row"><h2>Cite</h2><p class="small">The identifier and the citation are given when '
              "it is published.</p></div></aside>")
-    view = "record" if view == "record" else "paper"
-    switch = view_switch("", view, paper_href, record_href)
+    view = "record" if view == "record" else "write-up"
+    switch = view_switch("", view, writeup_href, record_href)
     header = (f'<div class="notice preview-note">{statement}</div>{switch}'
               f'<p class="entry-top">{" · ".join(top)}</p>{parts["header"]}{_origin_line(d, parts["origin"], None)}')
     bar_html = f'<div class="preview-bar" role="region" aria-label="Confirm this submission">{bar}</div>'
@@ -419,8 +426,8 @@ def preview_main(doc, *, base_url, bar, statement, scores=None, title="Confirm a
                 f'{header}</div><div class="entry-rail">{panel}{nav}</div>'
                 f'<article class="cs-body">{body}{score_html.section(scores)}{unclaimed}</article></div>')
     else:
-        opening, nav, body, pv = _paper_body(d, parts, record_href, more, scores=scores, file_url=file_url)
-        main = (f'{bar_html}<div class="cs-page entry preview" data-view="paper"><div class="cs-header entry-header">'
+        opening, nav, body, pv = _writeup_body(d, parts, record_href, more, scores=scores, file_url=file_url)
+        main = (f'{bar_html}<div class="cs-page entry preview" data-view="write-up"><div class="cs-header entry-header">'
                 f'{header}<div class="pv-opening">{opening}</div></div>'
                 f'<div class="entry-rail">{panel}{nav}</div>'
                 f'<article class="cs-body">{"".join(body)}{score_html.section(scores)}{unclaimed}{pv["extra"]}'
@@ -429,7 +436,7 @@ def preview_main(doc, *, base_url, bar, statement, scores=None, title="Confirm a
         here = set(re.findall(r'\bid="([^"]+)"', main))
         main = re.sub(r'href="#([^"]+)"',
                       lambda m: m.group(0) if m.group(1) in here or m.group(1) == "top"
-                      or f"#{m.group(1)}".startswith((paper_href, record_href))
+                      or f"#{m.group(1)}".startswith((writeup_href, record_href))
                       else f'href="{esc(record_href)}#{m.group(1)}"', main)
     return main
 
@@ -438,7 +445,7 @@ def preview_main(doc, *, base_url, bar, statement, scores=None, title="Confirm a
 PREVIEW_ID = "entrylib:0000.000000"
 
 
-#: The paper page's sections, in EntryLib's order and under EntryLib's names (design §7.4). The package renders each
+#: The entry page's sections, in EntryLib's order and under EntryLib's names (design §7.4). The package renders each
 #: section (`render_parts` blocks); which ones the page shows, in what order and what they are called is the site's.
 #: `brief` is the id older claimset releases (< 0.41.12) gave the highlights. A section the package adds later and
 #: this table does not name is shown after these, under the package's title.
@@ -454,9 +461,9 @@ def _retitle(block, old, new):
 
 
 def page_sections(parts, doc):
-    """The paper page's body and its contents' entries [(id, title, count)], from the package's blocks in
+    """The entry page's body and its contents' entries [(id, title, count)], from the package's blocks in
     PAGE_SECTIONS's order and names. The authors' summary comes first: from the package (claimset ≥ 0.41.12), or else
-    written here from `paper.summary`; an older package that put it In brief in place of the highlights loses that
+    written here from `study.summary`; an older package that put it In brief in place of the highlights loses that
     block, since the summary is already shown."""
     blocks = dict(parts.get("blocks") or {})
     titles = {sid: (title, n) for sid, title, n in parts.get("sections") or []}
@@ -481,6 +488,6 @@ def page_sections(parts, doc):
 
 def _popup_only(parts, sid):
     """A section of the package's blocks held only for the pop-ups that show its items (page.js), not shown in the
-    page: the corrections, on the paper view and a claim's page."""
+    page: the corrections, on the write-up and a claim's page."""
     block = (parts.get("blocks") or {}).get(sid)
     return f'<div class="cs-popup-only" hidden>{block}</div>' if block else ""

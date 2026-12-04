@@ -1,10 +1,10 @@
-"""The paper view of a claimset (design §7.4, *Paper view*): the same file as the record page, set out as a paper.
+"""The write-up of a claimset (design §7.4, *Write-up*): the same file as the record page, set out as a text to read.
 
 The record page lists a claimset's objects by kind: definitions, claims, evidence. A reader who wants the argument
-reads the paper view: the claims in the paper's order (a proved claim after the claims its proof uses), each with the
+reads the write-up: the claims in the claimset's order (a proved claim after the claims its proof uses), each with the
 terms it is the first to use, its name, its plain summary, its statement, and under the statement what supports it
 (the proof in steps, or the figures and the rows it cites); beside
-a claim, the other claims of the paper that bear on it, with the observations their relation names. What the record
+a claim, the other claims of the claimset that bear on it, with the observations their relation names. What the record
 holds of a claim besides (its plan, its checks, its score) is one click away, and everything else is on the record
 page, which the view links to.
 
@@ -18,7 +18,7 @@ taken from the file is escaped.
 
 import re
 
-from .format import DIGITS
+from .format import DIGITS, study_of
 
 from . import page as pageview
 from . import score_html
@@ -35,15 +35,15 @@ SUPPORT_WORDS = (("formal_proof", "proved"), ("empirical_quant", "evidence"), ("
                  ("empirical_obs", "evidence"), ("simulation", "simulation"), ("demonstration", "demonstration"),
                  ("argument", "argued"), ("cited", "from earlier work"), ("consensus", "established knowledge"),
                  ("expert_judgement", "judgement"))
-#: The heading of the claims that a paper with sections places in none of them.
+#: The heading of the claims that a claimset with sections places in none of them.
 OTHER_CLAIMS = "Other claims"
 
-#: What the paper view calls a claim that exists to check the paper's other claims by computation: one with
-#: computed support, not a principal claim, whose relations to claims of the paper are all `supports` (design §7.4).
+#: What the write-up calls a claim that exists to check the claimset's other claims by computation: one with
+#: computed support, not a principal claim, whose relations to claims of the claimset are all `supports` (design §7.4).
 NUMERICAL_CHECK = "Numerical check"
 COMPUTED = {"simulation", "empirical_quant"}
 
-#: A relation to another claim of the paper, read from that claim's side.
+#: A relation to another claim of the claimset, read from that claim's side.
 INCOMING = {"supports": "Supported by", "qualifies": "Qualified by", "explains": "Explained by",
             "contradicts": "Contradicted by", "refines": "Refined by",
             "disputes_evidence": "Its evidence is disputed by"}
@@ -78,7 +78,7 @@ def _day(ts):
         return esc(str(ts))
 
 
-#: The mark of a claim or a term the authors chose as one of the paper's highlights (spec §3.1).
+#: The mark of a claim or a term the authors chose as one of the claimset's highlights (spec §3.1).
 KEY_CLAIM, KEY_TERM = "key claim", "key term"
 
 
@@ -95,17 +95,17 @@ class _View:
         self.all_scores = scores
         self.scores = (scores or {}).get("claims") if isinstance(scores, dict) else None
         self.shown = [cid for cid in self.order() if not P.is_assumption(self.claims[cid])]
-        # the sections the paper is read in (claimset §3.1): theirs is then the order, and what they leave out
+        # the sections the claimset is read in (claimset §3.1): theirs is then the order, and what they leave out
         # follows under a heading of its own
         self.parts = self.sections()
         if self.parts:
             self.shown = [cid for _t, cids in self.parts for cid in cids]
         self.assumed = [c["id"] for c in P.claims if P.is_assumption(c)]
         self.galleries, self.panels, self.tables_shown = {}, [], set()
-        # what the authors chose as the paper's highlights (spec §3.1): marked where it stands, not listed apart
-        self.key = set(_strs((doc.get("paper") or {}).get("highlights")))
+        # what the authors chose as the claimset's highlights (spec §3.1): marked where it stands, not listed apart
+        self.key = set(_strs(study_of(doc).get("highlights")))
         self.introduced = []                                # the definitions shown so far, each before its first use
-        # what bears on a claim from the paper's other claims: {target: [(claim, relation)]}
+        # what bears on a claim from the claimset's other claims: {target: [(claim, relation)]}
         self.incoming = {}
         for c in P.claims:
             for r in _dicts(c.get("relations")):
@@ -133,7 +133,7 @@ class _View:
         return sorted({x for x in out if x in self.claims and x != c["id"]}, key=_number_of)
 
     def order(self):
-        """Reading order: the paper's own, by ID, except that a proved claim comes after the claims its proof
+        """Reading order: the claimset's own, by ID, except that a proved claim comes after the claims its proof
         needs."""
         done, seen = [], set()
 
@@ -149,9 +149,9 @@ class _View:
         return done
 
     def sections(self):
-        """[(title, [claim IDs])] from `paper.sections`: the claims of each that the page shows (a claim once, no
-        assumption), then the claims no section holds, under OTHER_CLAIMS. [] for a paper without sections."""
-        given = (self.doc.get("paper") or {}).get("sections")
+        """[(title, [claim IDs])] from `study.sections`: the claims of each that the page shows (a claim once, no
+        assumption), then the claims no section holds, under OTHER_CLAIMS. [] for a claimset without sections."""
+        given = study_of(self.doc).get("sections")
         out, placed = [], set()
         for sec in given if isinstance(given, list) else []:
             if not isinstance(sec, dict) or not isinstance(sec.get("title"), str) or not sec["title"].strip():
@@ -182,7 +182,7 @@ class _View:
 
     def text(self, s, foreign=None, this=None):
         """A text of the file as the record page writes it (terms, formulae, code), with each ID of a claim of this
-        paper as a link that names it: "claim C3". `foreign`: the ID, in this text, of a cited paper's claim;
+        claimset as a link that names it: "claim C3". `foreign`: the ID, in this text, of a cited entry's claim;
         `this`: the claim the text stands under, written "this claim"."""
         if not isinstance(s, str):
             return esc(s)
@@ -370,7 +370,7 @@ class _View:
         return "".join(out)
 
     def beside(self, c):
-        """The paper's other claims that bear on this one: with the observations their relation names, a box with
+        """The claimset's other claims that bear on this one: with the observations their relation names, a box with
         the figures that show them and the rows or results; otherwise a line."""
         boxes, lines = [], []
         for by, r in self.incoming.get(c["id"], []):
@@ -418,12 +418,12 @@ class _View:
                          f'<p class="pv-label">{esc(word)} {esc(self.called(by).lower() + " " + by["id"])}</p>'
                          f'<p>{note}</p>'
                          f'<p class="pv-links">{" · ".join(links)}</p></div></div>')
-        more = (f'<div class="pv-remarks"><p class="pv-label">Elsewhere in this paper</p><ul>{"".join(lines)}</ul>'
+        more = (f'<div class="pv-remarks"><p class="pv-label">Elsewhere in this entry</p><ul>{"".join(lines)}</ul>'
                 f'</div>') if lines else ""
         return "".join(boxes) + more
 
     def remarks(self, c):
-        """What the claim's relations say of earlier work and of the paper's other claims."""
+        """What the claim's relations say of earlier work and of the claimset's other claims."""
         items = []
         for r in _dicts(c.get("relations")):
             word = RELATION.get(r.get("type"), pageview._s(r.get("type")).replace("_", " ").capitalize())
@@ -507,7 +507,7 @@ class _View:
         if isinstance(sc, dict) and sc.get("score") is not None:
             # the number opens the claim's breakdown (the Score section's, as a pop-up)
             rows.append(("Support score", f"{score_html.badge(self.all_scores, cid, small=True)} of 100"))
-        # one line of links (design §7.4, *A leaner paper page*): the claim's ID, type and role are its heading's
+        # one line of links (design §7.4, *A leaner entry page*): the claim's ID, type and role are its heading's
         # and tags', and the score's caption is the panel's
         links = [f'<a href="{esc(self.record)}#{esc(cid)}">On the record page</a>'] + ev
         own = self.claim_url(cid) if callable(self.claim_url) else None
@@ -520,7 +520,7 @@ class _View:
                 f'<span class="pv-record-word">Record</span></summary><dl>{dl}</dl></details>')
 
     def called(self, c):
-        """"Claim", or "Numerical check" for a claim that checks other claims of the paper by computation."""
+        """"Claim", or "Numerical check" for a claim that checks other claims of the claimset by computation."""
         own = [r for r in _dicts(c.get("relations")) if r.get("id_type") == "local" and r.get("target") in self.claims]
         kinds = {sp.get("kind") for sp in _dicts(c.get("support"))}
         if (own and all(r.get("type") == "supports" for r in own) and kinds and kinds <= COMPUTED
@@ -539,9 +539,9 @@ class _View:
         tags += [f'<span class="pv-how pv-key">{KEY_CLAIM}</span>'] if cid in self.key else []
         tags += [f'<span class="pv-how">{esc(how)}</span>'] if how else []
         # one line: "Claim C1." (a link to the claim's own page, where it has one) and the name, the tags at the
-        # right (design §7.4, *A leaner paper page*)
+        # right (design §7.4, *A leaner entry page*)
         # the whole heading, "Claim C1." and the name, in the colour of the claim's Support band, the score and band in
-        # its title, and a link to the claim's own page where it has one (design §7.4, *A leaner paper page*)
+        # its title, and a link to the claim's own page where it has one (design §7.4, *A leaner entry page*)
         sc = self.scores.get(cid) if isinstance(self.scores, dict) else None
         band = sc.get("band") if isinstance(sc, dict) and sc.get("band") in score_html.BANDS else None
         hint = (f' title="{esc(score_html.NAME)} {esc(sc.get("score"))}, '
@@ -557,7 +557,7 @@ class _View:
         summary = c.get("summary")
         plain = (f'<p class="pv-summary">{self.text(summary)}</p>'
                  if isinstance(summary, str) and summary.strip() else "")
-        # in order (design §7.4, *A leaner paper page*): the heading, the terms it uses, the assumptions it rests on,
+        # in order (design §7.4, *A leaner entry page*): the heading, the terms it uses, the assumptions it rests on,
         # the claim itself, its proof or evidence, earlier work, the record
         return (f'<article class="pv-claim" id="{esc(cid)}">{head}{self.terms_block(c)}{self.assumes_line(c)}'
                 f'{plain}{self.statement(c.get("statement"))}{pageview._corrected(self.P, cid)}'
@@ -642,17 +642,17 @@ class _View:
 
 
 def render(doc, record, file_url=None, ref_text=None, number=None, scores=None, claim_url=None):
-    """The section of the paper view that is its own, [(id, title, count, html)]: *Claims*, in reading order, each
+    """The section of the write-up that is its own, [(id, title, count, html)]: *Claims*, in reading order, each
     with the terms it is the first to use before it; `extra`, what the page holds besides (the sets of figures the
-    viewer steps through, the rows a pop-up shows); and `parts`, the paper's sections the claims stand under,
+    viewer steps through, the rows a pop-up shows); and `parts`, the claimset's sections the claims stand under,
     [(the heading's id, title, [claim IDs in the section's order])], [] without sections. `record`: the address of
     the record page of the same version; `number`: how numbers are written, as the record page writes them
     (`render_parts`); `claim_url(id)`: the address of a claim's own page, or None."""
     token = DIGITS.set(number if callable(number) else None)
     try:
-        P = pageview._Paper(doc, file_url=file_url, ref_text=ref_text)
+        P = pageview._Claimset(doc, file_url=file_url, ref_text=ref_text)
         V = _View(doc, record, P, scores, claim_url)
-        if V.parts:                                     # under the paper's own headings
+        if V.parts:                                     # under the claimset's own headings
             claims = "".join(f'<h2 class="pv-sec" id="sec-{i}">{esc(title)}</h2>'
                              + "".join(V.claim(V.claims[cid]) for cid in cids)
                              for i, (title, cids) in enumerate(V.parts, 1))
@@ -665,8 +665,8 @@ def render(doc, record, file_url=None, ref_text=None, number=None, scores=None, 
         sections = [("claims", "Claims", len(V.shown),
                      '<section class="cs-section pv-section" id="claims"><h2>Claims</h2>'
                      # what a reader needs to know of the layout; not the order of the claims (removed on
-                     # 18 November 2026: design §7.4, *Paper view*)
-                     # the button alone: the layout explains itself (design §7.4, *A leaner paper page*)
+                     # 18 November 2026: design §7.4, *Write-up*)
+                     # the button alone: the layout explains itself (design §7.4, *A leaner entry page*)
                      '<p class="pv-lead"><button type="button" class="button-quiet pv-open-all" hidden '
                      'data-open="Open all proofs" data-close="Close all proofs">Open all proofs</button></p>'
                      f'{claims}{other}</section>')]
@@ -677,13 +677,13 @@ def render(doc, record, file_url=None, ref_text=None, number=None, scores=None, 
 
 
 def claim_block(doc, cid, record, file_url=None, ref_text=None, number=None, scores=None, claim_url=None):
-    """One claim as the paper view shows it, for the claim's own page (design §7.4, *A leaner paper page*): the same
+    """One claim as the write-up shows it, for the claim's own page (design §7.4, *A leaner entry page*): the same
     block, made by the same code, with every term it uses before it (on its own page no term has been met yet).
     (html, extra, users): `extra` is what the block's pop-ups and viewer need, which the page appends; `users`, the
-    claims of the paper that depend on it or use it in a proof."""
+    claims of the claimset that depend on it or use it in a proof."""
     token = DIGITS.set(number if callable(number) else None)
     try:
-        P = pageview._Paper(doc, file_url=file_url, ref_text=ref_text)
+        P = pageview._Claimset(doc, file_url=file_url, ref_text=ref_text)
         V = _View(doc, record, P, scores, claim_url)
         block = V.claim(V.claims[cid])
         users = sorted((x for x, c in V.claims.items()

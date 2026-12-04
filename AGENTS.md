@@ -1,6 +1,6 @@
 # Working on this repository
 
-- This package is how EntryLib shows a claimset: the paper view, the record and the site's stylesheet and script that
+- This package is how EntryLib shows a claimset: the write-up, the record and the site's stylesheet and script that
   they use. The portal (github.com/entrylib/portal) and `claimset preview` both draw pages with it; a change here
   changes entrylib.org's pages. Its design is the portal's (`docs/design-v1.md`, §7): change it there first.
 - The claimset format's rules (how values are written, validation, verifiability, subfield names) belong to the
