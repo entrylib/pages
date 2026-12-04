@@ -96,6 +96,15 @@ class TestPreview(unittest.TestCase):
         self.assertIn("<script>", html)                                  # and its script
         self.assertNotIn('href="/site.css', html)                        # nothing fetched from the site
 
+    def test_every_term_links_to_its_own_address_in_both_views(self):
+        import re
+        for view in ("write-up", "record"):
+            html = entrylib_pages.preview_html(EXAMPLE, fmt=self.fmt, view=view)
+            terms = re.findall(r'<div class="(?:pv-term|cs-def)[^"]*" id="(D[0-9]+)">(.*?)</div>', html, re.S)
+            self.assertTrue(terms, view)
+            for did, body in terms:
+                self.assertIn(f'href="#{did}" title="Link to this term">{did}</a>', body, (view, did))
+
     def test_the_record_and_the_two_views_by_file(self):
         html = entrylib_pages.preview_html(EXAMPLE, fmt=self.fmt, view="record", writeup_href="w.html",
                                            record_href="r.html")

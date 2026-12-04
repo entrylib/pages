@@ -1088,7 +1088,8 @@ def _def_tables(text, d):
 
 
 def _definition(P, d, nested=False):
-    head = f'<span class="cs-id">{esc(d["id"])}</span>'
+    # the ID links to the definition's own address (design §7.4, *Write-up*: every term has a link of its own)
+    head = f'<a class="cs-id cs-term-link" href="#{esc(d["id"])}" title="Link to this term">{esc(d["id"])}</a>'
     rel = []
     for key, label in (("part_of", "part of"), ("broader", "a kind of")):
         if d.get(key):

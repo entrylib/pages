@@ -815,6 +815,9 @@ form.inline { display: inline; margin-left: 8px; }
 .pv-term dd { margin: 0; min-width: 0; }
 .pv-symbol { margin-left: 0.6em; font-weight: 400; color: var(--muted); }
 .pv-term:target { background: var(--cs-target, var(--panel)); }
+.pv-term-link { margin-left: 0.6em; font-size: 13px; font-weight: 400; color: var(--muted); text-decoration: none; }
+.pv-term-link:hover, .cs-term-link:hover { color: var(--accent); text-decoration: underline; }
+.cs-term-link { color: inherit; text-decoration: none; }
 .pv-claim { display: flex; flex-direction: column; gap: 12px; padding: 24px 0 6px; border-top: 1px solid var(--rule-light); }
 .pv-section > .pv-claim:first-of-type { border-top: 0; padding-top: 6px; }
 /* A section of the claimset (claimset §3.1): its title over its claims, an h2 of the page's size (26px), with the

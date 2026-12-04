@@ -25,7 +25,7 @@ from .entry_page import VIEWS
 from .format import FormatError, study_of, use, using
 
 __all__ = ["VIEWS", "FormatError", "file_url", "preview_html", "preview_page", "stylesheet", "use"]
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 
 #: EntryLib's address: figures already published there (a new version keeps them) are shown from it.
 SITE = "https://entrylib.org"
