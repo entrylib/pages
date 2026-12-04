@@ -35,10 +35,10 @@ def _groups():
 
 
 def _parts(scores, cid=None):
-    """[(group, label, colour, points lost, title)] for a claim's five parts, or the paper's. A claim's parts are its
-    own losses. The paper's are the average loss of its principal claims in each part, rounded, coloured by the
-    rubric's thresholds for a claim, so that they read as a claim's do (the paper's score is their mean)."""
-    item = scores["claims"][cid] if cid else scores["paper"]
+    """[(group, label, colour, points lost, title)] for a claim's five parts, or the entry's. A claim's parts are its
+    own losses. The entry's are the average loss of its principal claims in each part, rounded, coloured by the
+    rubric's thresholds for a claim, so that they read as a claim's do (the entry's score is their mean)."""
+    item = scores["claims"][cid] if cid else scores["claimset"]
     costs = item.get("costs") or {p: scores["problems"][p]["cost"] for p in item["problems"]}
     principal = [c for c in (item.get("principal") or []) if c in scores["claims"]] if not cid else []
     limits = (sc.rubric.RUBRIC.get("dots") or {}) if sc.rubric else {}
@@ -66,7 +66,7 @@ def _parts(scores, cid=None):
 
 
 def dots(scores, cid=None, href=None):
-    """Five dots, one per part, each explained on hover: a claim's (cid), or the paper's. A claim's dots are a link
+    """Five dots, one per part, each explained on hover: a claim's (cid), or the entry's. A claim's dots are a link
     to its score's breakdown (`href`, by default the Score section on its page, opened as a pop-up there; False for
     none), named for a screen reader with each part and its loss, so they work by touch and keyboard too."""
     parts = _parts(scores, cid)
@@ -108,7 +108,7 @@ def marker(scores):
 
 def dot_list(scores, cid=None):
     """The five parts as a list, each dot beside its part's name and the points it lost, explained on hover: a
-    claim's (cid), or the paper's (the average of its principal claims, _parts). No key is needed."""
+    claim's (cid), or the entry's (the average of its principal claims, _parts). No key is needed."""
     rows = []
     for _name, label, colour, lost, title in _parts(scores, cid):
         rows.append(f'<li title="{esc(title)}"><span class="dot dot-{colour}" aria-hidden="true"></span>'
@@ -118,13 +118,13 @@ def dot_list(scores, cid=None):
 
 
 def print_line(scores):
-    """The paper's score for a printed page (design §7.4, *Printing*): the number, in bold, then its rubric and the
+    """The entry's score for a printed page (design §7.4, *Printing*): the number, in bold, then its rubric and the
     five parts with the points each lost, in one line and without the explanations, which the page on the site
     gives. "" without a score."""
-    if not scores or not scores.get("paper") or scores["paper"].get("score") is None:
+    if not scores or not scores.get("claimset") or scores["claimset"].get("score") is None:
         return ""
     parts = ", ".join(f"{label} {'−' + str(lost) if lost else '0'}" for _n, label, _c, lost, _t in _parts(scores))
-    return (f'<p class="pv-print-score"><strong>{NAME}: {esc(scores["paper"]["score"])}/100</strong> (EntryLib '
+    return (f'<p class="pv-print-score"><strong>{NAME}: {esc(scores["claimset"]["score"])}/100</strong> (EntryLib '
             f'rubric {esc(scores.get("rubric", ""))}; points lost: {esc(parts)}). {CAPTION}</p>')
 
 
@@ -167,7 +167,7 @@ def plan_rows(claims):
 def panel_rows(scores, lights=None, claims=None):
     """The panel's first rows: Support, with the lowest claim and the claims by plan (`claims`: the file's claims),
     and Novelty (without scores: the claims by support light, from the page view)."""
-    if not scores or not scores.get("paper"):
+    if not scores or not scores.get("claimset"):
         names = {"green": "checkable", "amber": "not checkable", "red": "unsupported"}
         rows = "".join(f'<li><span class="light light-{k}"></span>{(lights or {}).get(k, 0)} {v}</li>'
                        for k, v in names.items())
@@ -175,7 +175,7 @@ def panel_rows(scores, lights=None, claims=None):
                 f'<p class="small">{CAPTION} <a href="/about#quality">How scores are given</a></p>'
                 f'{plan_rows(claims)}</div>'
                 f'<div class="panel-row"><h2>Claims</h2><ul class="lights">{rows}</ul></div>')
-    p = scores["paper"]
+    p = scores["claimset"]
     counts = {b: 0 for b in BANDS}
     for c in scores["claims"].values():
         counts[c["band"]] += 1
@@ -190,13 +190,13 @@ def panel_rows(scores, lights=None, claims=None):
     check = "in question: a close match on EntryLib is not acknowledged" if "unacknowledged" in checks else ""
     novelty = ", ".join(f"{v} {k}" for k, v in labels.items()) or "–"
     # The claims by band are not listed: the score counts them. The lowest claim is the one fact the mean hides
-    # (design §7.4, *A leaner paper page*).
+    # (design §7.4, *A leaner entry page*).
     lowest = ""
     if p.get("lowest") and p.get("lowest_score") is not None:
         lowest = (f'<p class="small lowest">Lowest claim: <a href="#{esc(p["lowest"])}">{esc(p["lowest"])}</a>, '
                   f'{esc(p["lowest_score"])}</p>')
     return (f'<div class="panel-row score-row"><h2>{NAME}</h2>'
-            + score_block(p["score"], p["band"], "score-paper") + dot_list(scores) + lowest + plan_rows(claims)
+            + score_block(p["score"], p["band"], "score-entry") + dot_list(scores) + lowest + plan_rows(claims)
             + "</div>"
             + '<div class="panel-row novelty-row"><h2>Novelty</h2>'
             + f'<p class="small">{esc(novelty)}'
@@ -209,7 +209,7 @@ def novelty_help(scores):
     """What the panel's novelty means, for its pop-up (page.js, data-help): the authors' own account of each
     principal claim, and what EntryLib checks."""
     groups = {}
-    for cid in scores["paper"].get("principal") or []:
+    for cid in scores["claimset"].get("principal") or []:
         words = sc.label(scores["novelty"].get(cid)).replace(", by the authors", "") or "not stated"
         groups.setdefault(words, []).append(f'<a href="#{esc(cid)}">{esc(cid)}</a>')
     items = [f"<li><strong>{esc(w[:1].upper() + w[1:])}</strong>: {', '.join(c)}</li>" for w, c in groups.items()]
@@ -217,19 +217,19 @@ def novelty_help(scores):
             '<p>How the authors place each principal claim against earlier work: new, '
             "extending it, replicating it or refuting it. It is their own account. EntryLib checks it only against "
             "the claims already published here, and says so when a close match is not acknowledged; it cannot check "
-            "work published elsewhere, so read the paper's references too.</p>"
+            "work published elsewhere, so read the entry's references too.</p>"
             f'<ul class="novelty-list">{"".join(items)}</ul>'
-            '<p><a href="/how-to-judge">How to judge a paper</a></p></template>')
+            '<p><a href="/how-to-judge">How to judge an entry</a></p></template>')
 
 
 def _basis(p):
-    """How the paper's score was made, with a link to the lowest principal claim (scores.paper_basis)."""
+    """How the entry's score was made, with a link to the lowest principal claim."""
     link = f'<a href="#{esc(p["lowest"])}">{esc(p["lowest"])}</a>'
     if "lowest_score" in p:
         n = len(p.get("principal") or [])
         return (f"The mean of its {n} principal claim{'s' if n != 1 else ''}; the lowest is {link} at "
                 f"{esc(p['lowest_score'])}")
-    return f"The paper scores as its lowest principal claim, {link}"
+    return f"The entry scores as its lowest principal claim, {link}"
 
 
 def _sentence(text):
@@ -247,12 +247,12 @@ def _problem(scores, pid, cost=None):
             + f' <span class="fix">To remove it: {text.html(p["fix"])}</span></li>')
 
 
-#: What a group of problems of one check is called in the paper's breakdown, when there are several.
+#: What a group of problems of one check is called in the entry's breakdown, when there are several.
 GROUP_TITLES = {"unchecked_assumption": "Assumptions not checked"}
 
 
-def _paper_problems(scores, pids):
-    """The paper's problems, each kind once (design §7.4, *A leaner paper page*): problems of one check with one fix
+def _entry_problems(scores, pids):
+    """The entry's problems, each kind once (design §7.4, *A leaner entry page*): problems of one check with one fix
     and an object each (the unchecked assumptions) make one entry, with the fix once and a table of the objects, what
     each says, its cost and how many claims it touches (the claims on hover); any other problem is its own entry."""
     groups, order = {}, []
@@ -312,20 +312,20 @@ def claim_section(scores, cids):
             + "".join(_claim_explain(scores, c) for c in shown) + "</section>")
 
 
-def section(scores, issues_url=None, paper=None, url=None):
-    """The section *Score*: the paper's explanation, then every claim's. The pop-ups show parts of it, and copy the
-    issues they list for the authors' agent (page.js), naming the version (`paper`, `entrylib:…@v3`) and its `url`."""
+def section(scores, issues_url=None, entry=None, url=None):
+    """The section *Score*: the entry's explanation, then every claim's. The pop-ups show parts of it, and copy the
+    issues they list for the authors' agent (page.js), naming the version (`entry`, `entrylib:…@v3`) and its `url`."""
     if not scores:
         return ""
     note = (f'<p class="score-note">{esc(scores["note"])} <a href="{RUBRIC_URL}">The rubric</a>.'
             + (f' <a href="{esc(issues_url)}">Every issue as text</a>, for an agent preparing the next version.'
                if issues_url else "") + "</p>")
-    named = (f' data-paper="{esc(paper)}"' if paper else "") + (f' data-url="{esc(url)}"' if url else "")
+    named = (f' data-entry="{esc(entry)}"' if entry else "") + (f' data-url="{esc(url)}"' if url else "")
     out = [f'<section class="cs-section score-section" id="score"{named}><h2>Score</h2>']
-    p = scores.get("paper")
+    p = scores.get("claimset")
     if p:
-        problems = _paper_problems(scores, p["problems"])
-        out.append(f'<div class="score-explain" id="score-paper"><h3>{NAME} of the paper: '
+        problems = _entry_problems(scores, p["problems"])
+        out.append(f'<div class="score-explain" id="score-entry"><h3>{NAME} of the entry: '
                    f'<span class="band-{p["band"]}">{p["score"]}, {BANDS[p["band"]]}</span></h3>{note}'
                    f'<p>{_basis(p)}. What lowered it, each problem once, with the most it costs a claim:</p>'
                    + (f'<ol class="problems">{problems}</ol>' if problems else "<p>None.</p>") + "</div>")

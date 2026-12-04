@@ -1,8 +1,10 @@
-"""What a page needs to name a claimset and the paper it restates: the key of its addresses on EntryLib, and the DOI
+"""What a page needs to name an entry and the paper it restates: the key of its addresses on EntryLib, and the DOI
 or address of the published paper. Pure functions of the file; nothing here reads the network."""
 
 import re
 import urllib.parse
+
+from .format import study_of
 
 #: A claimset's identifier on EntryLib, provisional or as a DOI (claimset spec §7): what its addresses are made from.
 ID_RE = re.compile(r"^(?:doi:10\.\d{4,9}/claimset\.|entrylib:)(\d{4})\.(\d{6,})$")
@@ -35,15 +37,13 @@ def _clean(value):
 
 def doi(doc):
     """The DOI of the published paper this claimset restates, or None."""
-    paper = doc.get("paper") or {}
-    if paper.get("origin") == "converted":
-        cf = paper.get("converted_from") or {}
+    study = study_of(doc)
+    if study.get("origin") == "converted":
+        cf = study.get("converted_from") or {}
         return _clean(cf.get("source_id")) if cf.get("id_type") == "doi" else None
-    pub = paper.get("published_as")
-    if isinstance(pub, dict) and pub.get("id_type") in (None, "doi"):
-        found = _clean(pub.get("id"))
-        if found:
-            return found
+    found = _published_doi(study.get("published_as"))
+    if found:
+        return found
     for a in doc.get("artefacts") or []:
         if isinstance(a, dict) and a.get("kind") == "manuscript":
             found = _clean(a.get("uri"))
@@ -52,13 +52,20 @@ def doi(doc):
     return None
 
 
+def _published_doi(pub):
+    """The DOI of `study.published_as`, when it names the paper by one; else None."""
+    if isinstance(pub, dict) and pub.get("id_type") in (None, "doi"):
+        return _clean(pub.get("id"))
+    return None
+
+
 def own_paper(doc):
-    """The paper its authors converted into this claimset (a native claimset with `paper.published_as`, or, before
+    """The paper its authors converted into this claimset (a native claimset with `study.published_as`, or, before
     that field, a `manuscript` artefact with its DOI or other address in `uri`): (address or None, description), or
     None."""
-    pub = (doc.get("paper") or {}).get("published_as")
+    pub = study_of(doc).get("published_as")
     if isinstance(pub, dict) and pub.get("id"):
-        doi_ = doi({"paper": {"published_as": pub}})
+        doi_ = _published_doi(pub)
         href = f"https://doi.org/{doi_}" if doi_ else (pub["id"] if str(pub["id"]).startswith("https://") else None)
         named = next((str(a.get("description")) for a in doc.get("artefacts") or []
                       if isinstance(a, dict) and a.get("kind") == "manuscript" and a.get("description")), None)

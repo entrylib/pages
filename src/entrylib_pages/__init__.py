@@ -1,16 +1,17 @@
-"""EntryLib's pages for a claimset: the paper view and the record, as entrylib.org shows them.
+"""EntryLib's pages for a claimset: an entry's write-up and its record, as entrylib.org shows them.
 
-The claimset format (the `claimset` package) defines what a paper says; this package is how EntryLib shows it. The
-portal draws its pages with it, and `claimset preview` draws the same page on the author's machine before
-submitting, so that what the author sees is what will be published.
+The claimset format (the `claimset` package) defines what a claimset says; this package is how EntryLib shows it once
+it is an entry. The portal draws its pages with it, and `claimset preview` draws the same page on the author's machine
+before submitting, so that what the author sees is what will be published.
 
     preview_page(doc, fmt=…, scores=None, …)         -> one self-contained HTML file: both views, with a switch
-    preview_html(doc, fmt=…, scores=None, view="paper", …) -> a self-contained HTML page of one view
+    preview_html(doc, fmt=…, scores=None, view="write-up", …) -> a self-contained HTML page of one view
     use(fmt)                                         -> the claimset format every page of this process is drawn with
     stylesheet()                                     -> the page view's stylesheet (claimset.css)
+    VIEWS                                            -> the views of an entry's page: "write-up", "record"
 
 It imports nothing but the standard library. What a page needs of the claimset format (how values are written, the
-verifiability the platform computes, subfield names) is given by the caller: `claimset.pages.FORMAT`, see
+verifiability the platform computes, subfield names, a file's study and entry) is given by the caller: `claimset.pages.FORMAT`, see
 entrylib_pages.format.
 """
 
@@ -19,11 +20,12 @@ import json
 import re
 from importlib import resources
 
-from . import page, paper_page
-from .format import FormatError, use
+from . import entry_page, page
+from .entry_page import VIEWS
+from .format import FormatError, study_of, use, using
 
-__all__ = ["FormatError", "file_url", "preview_html", "preview_page", "stylesheet", "use"]
-__version__ = "0.5.0"
+__all__ = ["VIEWS", "FormatError", "file_url", "preview_html", "preview_page", "stylesheet", "use"]
+__version__ = "0.6.0"
 
 #: EntryLib's address: figures already published there (a new version keeps them) are shown from it.
 SITE = "https://entrylib.org"
@@ -33,7 +35,7 @@ IMAGE = re.compile(r"\.(png|jpe?g|gif|webp|svg)$", re.I)
 ALONE = ":root { --head: 0px; }"
 
 BAR = ('<p class="preview-bar-text"><strong>Preview, not submitted.</strong> <span class="preview-more">This is how '
-       'EntryLib will show this paper once published. Nothing has been sent anywhere.</span></p>')
+       'EntryLib will show this claimset once it is published as a research entry. Nothing has been sent anywhere.</span></p>')
 
 
 def static(name):
@@ -58,10 +60,11 @@ def file_url(a):
     return uri
 
 
-def preview_html(doc, fmt=None, scores=None, view="paper", note="", paper_href="?view=paper",
+def preview_html(doc, fmt=None, scores=None, view="write-up", note="", writeup_href="?view=write-up",
                  record_href="?view=record", file_url=file_url):
-    """The claimset `doc` as EntryLib will show it, as one HTML document: its paper view (`view` "paper") or its record
-    ("record"), with the site's stylesheets and script inlined; `paper_href` and `record_href` are the two views' addresses
+    """The claimset `doc` as EntryLib will show it, as one HTML document: its write-up (`view` "write-up") or its
+    record ("record"), with the site's stylesheets and script inlined; `writeup_href` and `record_href` are the two
+    views' addresses
     (two files, when the page is opened from disk). Figures the package holds are shown by their relative
     paths, so the page is written in the folder that holds the claimset and its files. `scores`: the rubric's, if
     the caller has them (`claimset score`); without them the panel shows "–". `note`: HTML under the bar. `fmt`: the
@@ -69,9 +72,9 @@ def preview_html(doc, fmt=None, scores=None, view="paper", note="", paper_href="
     shown from, given its artefact (a URL, a `data:` URI, or None to leave it out); by default by its relative path."""
     from .format import using
     with using(fmt):
-        main = paper_page.preview_main(doc, base_url=SITE, bar=BAR, statement=note, scores=scores, view=view,
-                                       paper_href=paper_href, record_href=record_href, file_url=file_url)
-    title = page.esc((doc.get("paper") or {}).get("title") or "Preview")
+        main = entry_page.preview_main(doc, base_url=SITE, bar=BAR, statement=note, scores=scores, view=view,
+                                       writeup_href=writeup_href, record_href=record_href, file_url=file_url)
+        title = page.esc(study_of(doc).get("title") or "Preview")
     return ("<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">"
             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
             f"<meta name=\"robots\" content=\"noindex\"><title>Preview: {title}</title>"
@@ -98,16 +101,17 @@ _TO_OTHER = ("<script>document.addEventListener('click',function(e){var a=e.targ
              "if(typeof id==='string'&&id)location.hash=id;});</script>")
 
 #: The file: shows one view, switches on a view's request, and keeps the view (and target) in its address.
-_SWITCH = ("<script>(function(){var f={paper:document.getElementById('paper'),record:document.getElementById('record')};"
-           "function show(v,id){if(!f[v])return;f.paper.hidden=v!=='paper';f.record.hidden=v!=='record';"
+_SWITCH = ("<script>(function(){var f={'write-up':document.getElementById('write-up'),"
+           "record:document.getElementById('record')};"
+           "function show(v,id){if(!f[v])return;f['write-up'].hidden=v!=='write-up';f.record.hidden=v!=='record';"
            "if(id){var go=function(){f[v].contentWindow.postMessage({entrylibGo:id},'*');};"
            "if(f[v].dataset.ready)go();else f[v].addEventListener('load',go,{once:true});}"
            "history.replaceState(null,'','#'+v+(id?':'+id:''));}"
-           "f.paper.addEventListener('load',function(){f.paper.dataset.ready=1;});"
+           "f['write-up'].addEventListener('load',function(){f['write-up'].dataset.ready=1;});"
            "f.record.addEventListener('load',function(){f.record.dataset.ready=1;});"
            "addEventListener('message',function(e){var d=e.data&&e.data.entrylibPreview;if(typeof d!=='string')return;"
            "var i=d.indexOf('#');show(i<0?d:d.slice(0,i),i<0?'':decodeURIComponent(d.slice(i+1)));});"
-           "var h=location.hash.slice(1),i=h.indexOf(':');show(i<0?(h||'paper'):h.slice(0,i),i<0?'':h.slice(i+1));"
+           "var h=location.hash.slice(1),i=h.indexOf(':');show(i<0?(h||'write-up'):h.slice(0,i),i<0?'':h.slice(i+1));"
            "})();</script>")
 
 
@@ -127,18 +131,19 @@ def _once(html):
 
 
 def preview_page(doc, fmt=None, scores=None, note="", file_url=file_url):
-    """The claimset `doc` as EntryLib will show it, as one HTML file: its paper view and its record, each drawn as
+    """The claimset `doc` as EntryLib will show it, as one HTML file: its write-up and its record, each drawn as
     `preview_html` draws it (with its own stylesheet and script, in a frame of its own), and the switch at the top of
     each view showing the other. The file's address keeps the view shown (`#record`, `#record:E13`). Figures that
     `file_url` gives as `data:` URIs are written once per view, so the file is whole: it shows them wherever it is
     opened."""
     views = {}
-    for view in ("paper", "record"):
-        one = _once(preview_html(doc, fmt=fmt, scores=scores, view=view, note=note, paper_href="#to-paper",
+    for view in VIEWS:
+        one = _once(preview_html(doc, fmt=fmt, scores=scores, view=view, note=note, writeup_href="#to-write-up",
                                  record_href="#to-record", file_url=file_url))
         views[view] = one.replace("</body>", _TO_OTHER + "</body>", 1)
-    title = page.esc((doc.get("paper") or {}).get("title") or "Preview")
-    frames = "".join(f'<iframe id="{v}" title="{v.title()}" srcdoc="{_html.escape(h, quote=True)}"'
+    with using(fmt):
+        title = page.esc(study_of(doc).get("title") or "Preview")
+    frames = "".join(f'<iframe id="{v}" title="{v.capitalize()}" srcdoc="{_html.escape(h, quote=True)}"'
                      f'{" hidden" if v == "record" else ""}></iframe>' for v, h in views.items())
     return ("<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">"
             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"

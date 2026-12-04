@@ -1,4 +1,4 @@
-"""The page view: a claimset as HTML for people, in the order of the paper's argument. EntryLib's own (design
+"""The page view: a claimset as HTML for people, in the order of its argument. EntryLib's own (design
 §7.1): moved here from the claimset package, which keeps only the reading view for models (claimset.render), whose way
 of writing values (numbers, intervals, statistics) this view shares.
 
@@ -21,7 +21,7 @@ A site may also write out references the file gives only by identifier (`ref_tex
 
 Maths in text ($...$) is MathML (mathml.py), which browsers show without a script; `code` in backticks is code.
 
-Order: Summary (when the paper has one), Highlights, Context, Definitions (grouped by kind), Assumptions, Principal claims, Supporting claims, Evidence,
+Order: Summary (when the claimset has one), Highlights, Context, Definitions (grouped by kind), Assumptions, Principal claims, Supporting claims, Evidence,
 Limitations, Open questions, References, Artefacts. The classes are stable: a site styles them with claimset.css, or
 its own rules.
 """
@@ -31,10 +31,12 @@ import json
 import re
 
 from .format import DIGITS
+from .format import entry_of as fmt_entry_of
 from .format import interval as _interval
 from .format import number as _num
 from .format import statistic as _statistic
 from .format import statistic_note as _stat_note
+from .format import study_of as fmt_study_of
 from .format import uncertainty as _uncertainty
 from .format import value as _val
 
@@ -53,7 +55,7 @@ def _join(items, sep="; "):
 BRIEF_MAX = 5
 
 TERM = re.compile(r"\[\[([^:\]]+):([^\]]+)\]\]")
-#: A marker whose text holds a formula: shown as a link around the formula (see _Paper._maths).
+#: A marker whose text holds a formula: shown as a link around the formula (see _Claimset._maths).
 FORMULA_MARK = re.compile(r"\[\[([^:\]]+):([^\]]*\$[^\]]*)\]\]")
 #: The year of a written reference: in brackets ("Kolassa, S. (2011). …") or, in a classical list, after the authors
 #: ("Kolassa, S., 2011. …").
@@ -160,7 +162,7 @@ GLOBAL_ID = re.compile(r"entrylib:(\d{4}\.\d{6,})(@v\d+)?(?:#([A-Z]+\d+(?:\.\d+)
 
 def _global_link(m):
     """A claimset's identifier on EntryLib (entrylib:2026.000008, …@v2, …@v2#C4) as a link to its page on this site:
-    the paper, its version, and the claim in it."""
+    the entry, its version, and the claim in it."""
     key, version, obj = m.group(1), m.group(2) or "", m.group(3)
     return f'<a class="global-id" href="/p/{key}{version}{"#" + obj if obj else ""}">{esc(m.group(0))}</a>'
 
@@ -222,7 +224,7 @@ def _first_sentence(text, limit=160):
     return text if len(text) <= limit else text[:limit - 1].rstrip() + "…"
 
 
-class _Paper:
+class _Claimset:
     """The claimset's objects indexed, and what is computed once for the whole view."""
 
     def __init__(self, doc, file_url=None, ref_text=None):
@@ -232,7 +234,8 @@ class _Paper:
         self.claim_url = None                               # and a claim's own page
         self.file_url = file_url
         self.ref_text = ref_text
-        self.paper = doc.get("paper") if isinstance(doc.get("paper"), dict) else {}
+        self.study = fmt_study_of(doc)                     # what the research says (claimset §3.1)
+        self.entry = fmt_entry_of(doc)                     # its publication record: id, version, status
         def listed(k):
             return [x for x in doc.get(k) or [] if isinstance(x, dict) and isinstance(x.get("id"), str)]
         self.claims, self.defs, self.evidence = listed("claims"), listed("definitions"), listed("evidence")
@@ -241,7 +244,7 @@ class _Paper:
         self.by_id = {x["id"]: x for lst in (self.claims, self.defs, self.evidence, self.limitations, self.refs,
                                              self.artefacts, self.warrants, self.questions) for x in lst}
         self.labels = self._reference_labels()
-        self.corrections, self.against = _corrections(self.paper)
+        self.corrections, self.against = _corrections(self.study)
         self.corrected = {}
         for corr in self.corrections:
             self.corrected.setdefault(corr["field"].split(".")[0], []).append(corr)
@@ -631,13 +634,13 @@ class _Paper:
 # ---------- Highlights ----------
 def brief(doc):
     """The IDs shown under Highlights, and whether they were selected automatically. The authors' highlights when the file
-    has them (principal claims and terms the paper introduces, spec §3.1); otherwise all principal claims when there are at most five; otherwise a computed choice:
+    has them (principal claims and terms the claimset introduces, spec §3.1); otherwise all principal claims when there are at most five; otherwise a computed choice:
     ranked by how many claims, warrants and open questions use them (directly or through other claims), one per claim
     type first, near-duplicates skipped, shown in the file's order."""
-    P = doc if isinstance(doc, _Paper) else _Paper(doc)
+    P = doc if isinstance(doc, _Claimset) else _Claimset(doc)
     principal = [c for c in P.claims if c.get("role") == "principal"]
-    order = [cid for cid in P.paper.get("contributions") or [] if cid in P.by_id] or [c["id"] for c in principal]
-    hl = [h for h in P.paper.get("highlights") or [] if isinstance(h, str) and h in P.by_id
+    order = [cid for cid in P.study.get("contributions") or [] if cid in P.by_id] or [c["id"] for c in principal]
+    hl = [h for h in P.study.get("highlights") or [] if isinstance(h, str) and h in P.by_id
           and (P.by_id[h] in P.defs or P.by_id[h] in P.claims)]
     if hl:
         return hl[:BRIEF_MAX], False
@@ -684,9 +687,9 @@ def brief(doc):
 
 # ---------- the parts ----------
 def _origin(P):
-    if isinstance(P.paper.get("converted_from"), dict) or P.paper.get("origin") == "converted":
+    if isinstance(P.study.get("converted_from"), dict) or P.study.get("origin") == "converted":
         return "converted"
-    lab = any(a.get("kind") == "lab_record" for a in P.artefacts) or isinstance(P.paper.get("exploration"), dict)
+    lab = any(a.get("kind") == "lab_record" for a in P.artefacts) or isinstance(P.study.get("exploration"), dict)
     if lab:
         withheld = any(a.get("kind") == "lab_record" and (a.get("availability") or {}).get("level") not in (None, "public")
                        for a in P.artefacts)
@@ -696,7 +699,7 @@ def _origin(P):
 
 def origin(doc):
     """Where a claimset comes from, as its label reads: `lab`, `lab · record withheld`, `converted` or `native`."""
-    return _origin(_Paper(doc))
+    return _origin(_Claimset(doc))
 
 
 def model_names(c, models):
@@ -721,7 +724,7 @@ def model_names(c, models):
 def agent_name(c, models):
     """An agent contributor as the site names it (design §7.4): by the model it ran on, "Claude Opus 5.5" (several:
     "Claude Opus 5.5 and GPT-6"); without a known model, by its own name. The harness it ran in is a detail of how
-    the paper was made (harness). Plain text, to be escaped."""
+    the claimset was made (harness). Plain text, to be escaped."""
     names = model_names(c, models)
     if names:
         return " and ".join(names)
@@ -800,7 +803,7 @@ CORRECTION_WORDS = {"misprint": "misprint", "correction": "correction by the aut
 
 def correction_id(P, corr):
     """The anchor of a correction in the list of corrections: corr-<its number, from 1>. A link to it opens the
-    correction in a pop-up (page.js), on the paper view as on the record."""
+    correction in a pop-up (page.js), on the write-up as on the record."""
     return f"corr-{next(i for i, c in enumerate(P.corrections, 1) if c is corr)}"
 
 
@@ -818,7 +821,7 @@ def _corrected(P, oid):
 
 
 def _header(P):
-    p, out = P.paper, []
+    p, out = P.study, []
     out.append(f'<h1 class="cs-title">{esc(p.get("title", ""))}</h1>')
     people = [c for c in P.doc.get("contributors") or [] if isinstance(c, dict)]
     guarantors = [c for c in people if "guarantor" in (c.get("positions") or [])]
@@ -1188,7 +1191,7 @@ def _lab_root(i):
 
 
 def hypothesis_claims(claims):
-    """{lab hypothesis ID → claim ID} of a paper's claims (`hypothesis.lab_event`, claimset §3.3.3), by the root ID
+    """{lab hypothesis ID → claim ID} of a claimset's claims (`hypothesis.lab_event`, claimset §3.3.3), by the root ID
     and, without a writer's prefix, by the bare ID too."""
     found = {}
     for c in claims:
@@ -1203,7 +1206,7 @@ def hypothesis_claims(claims):
 
 def clean_why(why, hyps):
     """A `why` without its lab IDs, for display (design §7.6, *Not claimed*): (text, IDs taken out). A hypothesis of
-    this paper becomes its claim's ID, marked "\x01C4\x02" for the caller to link; another hypothesis becomes "another
+    this claimset becomes its claim's ID, marked "\x01C4\x02" for the caller to link; another hypothesis becomes "another
     hypothesis" (nothing after the word *hypothesis*); every other ID is dropped, with the spaces and punctuation it
     leaves."""
     removed = []
@@ -1255,15 +1258,15 @@ def _cut(text, limit=WHY_SHOWN):
 
 
 def not_claimed_entries(doc):
-    """The entries of `paper.exploration.not_claimed` (claimset §3.1.1), [] when there are none."""
-    p = doc.get("paper") if isinstance(doc.get("paper"), dict) else {}
+    """The items of `study.exploration.not_claimed` (claimset §3.1.1), [] when there are none."""
+    p = fmt_study_of(doc)
     ex = p.get("exploration") if isinstance(p.get("exploration"), dict) else {}
     items = ex.get("not_claimed")
     return [x for x in items if isinstance(x, dict)] if isinstance(items, list) else []
 
 
 def lab_record_uri(doc):
-    """The address of the paper's lab record (its first artefact of kind `lab_record` at an http(s) address), or None."""
+    """The address of the claimset's lab record (its first artefact of kind `lab_record` at an http(s) address), or None."""
     for a in doc.get("artefacts") or []:
         if isinstance(a, dict) and a.get("kind") == "lab_record" and _href(a.get("uri")):
             return a["uri"]
@@ -1272,7 +1275,7 @@ def lab_record_uri(doc):
 
 def not_claimed_item(x, text, lab=None, hyps=None, claim_href=None):
     """One entry of `not_claimed` as a list item (design §7.6, *Not claimed*): what its verdict decided (`statement`,
-    written by `text`, maths as formulae; or else its `why` cleaned of lab IDs, a hypothesis of this paper as a link to
+    written by `text`, maths as formulae; or else its `why` cleaned of lab IDs, a hypothesis of this claimset as a link to
     its claim, `hyps` {lab ID → claim ID}, at `claim_href(cid)`), the verdict and the reason, and a link to the lab
     record whose tooltip alone names the lab IDs."""
     because = x.get("because")
@@ -1383,7 +1386,7 @@ def _table(P, eid, t, main=None):
 
 def _result(P, e, r, ids=True):
     """One result of an evidence object, as a list item; without `ids` it carries no ID of its own in the page (the
-    paper view shows a result where a claim cites it, and the record page holds it)."""
+    write-up shows a result where a claim cites it, and the record page holds it)."""
     stat = _statistic(r.get("statistic"))
     more = esc(_join([_uncertainty(r.get("uncertainty")), r.get("unit"), _interval(r.get("interval")),
                       f"n {_num(r['n'])}" if r.get("n") is not None else ""], " "))
@@ -1457,7 +1460,7 @@ def _evidence(P, e, source_link):
 
 
 def _correction_item(P, corr):
-    """One correction in the paper's list (spec §3.1): what it corrects, where in the paper, what was printed, what is
+    """One correction in the claimset's list (spec §3.1): what it corrects, where in the paper, what was printed, what is
     stated instead, why, and who found it. Its anchor (correction_id) is what the links to it open."""
     oid = corr["field"].split(".")[0]
     head = [P.ids([oid]) if oid in P.by_id else esc(oid), esc(CORRECTION_WORDS.get(corr.get("kind"), "correction")),
@@ -1518,7 +1521,7 @@ def render_parts(doc, file_url=None, ref_text=None, digits=None, number=None, pe
 
 
 def _render_parts(doc, file_url, ref_text, person=None, marker=None, claim_url=None, byline=None, claim=None):
-    P = _Paper(doc, file_url, ref_text)
+    P = _Claimset(doc, file_url, ref_text)
     if claim is not None:
         P.main = {main_evidence(c) for c in P.claims if c["id"] == claim} - {None}
     P.byline = byline if callable(byline) else None
@@ -1526,14 +1529,14 @@ def _render_parts(doc, file_url, ref_text, person=None, marker=None, claim_url=N
     P.marker = marker if callable(marker) else None
     P.claim_url = claim_url if callable(claim_url) else None
     source_link = ""
-    cf = P.paper.get("converted_from")
+    cf = P.study.get("converted_from")
     if isinstance(cf, dict) and isinstance(cf.get("source_id"), str):
         source_link = _doi(cf["source_id"])
 
     brief_ids, automatic = brief(P)
     def brief_item(oid):
         x = P.by_id[oid]
-        if x in P.defs:                                     # a term the paper introduces (highlights, §3.1)
+        if x in P.defs:                                     # a term the claimset introduces (highlights, §3.1)
             return (f'<li class="cs-brief-term"><span class="kind-tag" title="Definition">'
                     '<span class="long">Definition</span><span class="short">D</span></span>'
                     f'<span><strong>{esc(x.get("term", ""))}</strong>: '
@@ -1610,7 +1613,7 @@ def _render_parts(doc, file_url, ref_text, person=None, marker=None, claim_url=N
                 + (f' <span class="cs-tail">Used by: {used}</span>' if used else "") + "</li>")
 
     def work_entry(group):
-        """One entry for a claimset published here of which the paper cites several claims (or one): the work is
+        """One entry for a claimset published here of which the claimset cites several claims (or one): the work is
         written once, as a list of references has a work once, then its identifier, then the claims cited, each a
         link to that claim. The entry answers to every reference's ID, so a citation in the text still lands here."""
         first = group[0]
@@ -1661,7 +1664,7 @@ def _render_parts(doc, file_url, ref_text, person=None, marker=None, claim_url=N
             bits.append(P.ref(a["reference"]))
         return (f'<li id="{esc(a["id"])}"><span class="cs-id">{esc(a["id"])} · {" · ".join(bits)}</span> {name}</li>')
 
-    summary = P.paper.get("summary") if isinstance(P.paper.get("summary"), str) and P.paper["summary"].strip() \
+    summary = P.study.get("summary") if isinstance(P.study.get("summary"), str) and P.study["summary"].strip() \
         else None                                       # the authors' summary, first (spec §3.1)
     sections = [
         ("summary", "Summary", [f'<p class="cs-summary">{P.text(summary)}</p>'] if summary else []),
@@ -1695,7 +1698,7 @@ def _render_parts(doc, file_url, ref_text, person=None, marker=None, claim_url=N
             n = counts.get(sid)
             nav.append(f'<li><a href="#{sid}">{title}</a>' + (f' <span class="count">{n}</span>' if n else "") + "</li>")
             shown.append((sid, title, n or 0))
-    return {"title": P.paper.get("title", ""), "origin": _origin(P), "brief": (brief_ids, automatic),
+    return {"title": P.study.get("title", ""), "origin": _origin(P), "brief": (brief_ids, automatic),
             "header": _header(P),
             "nav": '<nav class="cs-toc" aria-label="Sections of the claimset"><p class="cs-toc-title">On this page</p>'
                    f'<ol>{"".join(nav)}</ol></nav>',

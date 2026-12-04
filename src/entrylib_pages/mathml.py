@@ -2,7 +2,7 @@
 
     to_mathml(tex, display=False) -> '<math>...</math>', or None if the expression cannot be read
 
-The subset is what papers write in statements and definitions: letters, numbers and operators; sub- and
+The subset is what claimsets write in statements and definitions: letters, numbers and operators; sub- and
 superscripts; \\frac, \\sqrt, \\binom; accents (\\hat, \\bar, \\tilde, \\dot, \\vec, \\overline, \\underline);
 Greek letters; relations, arrows and big operators with limits; named functions (\\log, \\max, \\operatorname);
 font commands (\\mathbf, \\mathbb, \\mathcal, \\mathrm, \\text, \\boldsymbol); \\left ... \\right; spaces; and the

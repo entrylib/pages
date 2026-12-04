@@ -9,13 +9,30 @@ import unittest
 from pathlib import Path
 
 import entrylib_pages
+import entrylib_pages.score_html
 from entrylib_pages import format as fmt
 
-EXAMPLE = json.loads((Path(__file__).parent / "example.json").read_text(encoding="utf-8"))
+EXAMPLE = json.loads((Path(__file__).parent / "example.json").read_text(encoding="utf-8"))   # a file of v0.46 or earlier
+
+#: The fields of the `entry` object (claimset spec v0.47 §3.1), which earlier versions held in `paper`.
+ENTRY_FIELDS = ("id", "version", "previous_version", "changes", "answers", "correction_reason", "based_on", "status",
+                "status_notice", "date")
 
 
-class StandIn:
-    """What a page takes from the claimset format, written plainly (claimset.pages.FORMAT is the real one)."""
+def split(doc):
+    """`doc` as a file of v0.47: its `paper` object split into `study` and `entry`."""
+    d = json.loads(json.dumps(doc))
+    paper = d.pop("paper")
+    d["schema_version"] = "0.47"
+    d["entry"] = {k: v for k, v in paper.items() if k in ENTRY_FIELDS}
+    d["study"] = {k: v for k, v in paper.items() if k not in ENTRY_FIELDS and k != "study"}
+    if "study" in paper:
+        d["study"]["lab_study"] = paper["study"]
+    return d
+
+
+class OldStandIn:
+    """What a page takes from the claimset format of claimset < 0.47, written plainly: no study_of or entry_of."""
     DIGITS = contextvars.ContextVar("stand_in_digits", default=None)
 
     def __init__(self):
@@ -47,25 +64,43 @@ class StandIn:
         return "Statistics and Probability" if sid.endswith("/2613") else None
 
 
+class StandIn(OldStandIn):
+    """What a page takes from the claimset format (claimset.pages.FORMAT is the real one)."""
+
+    def study_of(self, doc):
+        self.asked.append("study_of")
+        if "paper" in doc:
+            return {k: v for k, v in doc["paper"].items() if k not in ENTRY_FIELDS}
+        return doc.get("study") or {}
+
+    def entry_of(self, doc):
+        self.asked.append("entry_of")
+        if "paper" in doc:
+            return {k: v for k, v in doc["paper"].items() if k in ENTRY_FIELDS}
+        return doc.get("entry") or {}
+
+
 class TestPreview(unittest.TestCase):
     def setUp(self):
         self.fmt = StandIn()
 
-    def test_the_paper_view_as_one_document(self):
+    def test_the_write_up_as_one_document(self):
         html = entrylib_pages.preview_html(EXAMPLE, fmt=self.fmt)
         self.assertTrue(html.startswith("<!doctype html>"))
         self.assertIn("Preview, not submitted.", html)
-        self.assertIn('data-view="paper"', html)
+        self.assertIn('data-view="write-up"', html)
+        self.assertIn('>Write-up</a>', html)                             # the switch names the view
+        self.assertNotIn('data-view="paper"', html)
         self.assertIn('<article class="pv-claim"', html)
         self.assertIn(".pv-toc", html)                                   # the site's stylesheet, inlined
         self.assertIn("<script>", html)                                  # and its script
         self.assertNotIn('href="/site.css', html)                        # nothing fetched from the site
 
     def test_the_record_and_the_two_views_by_file(self):
-        html = entrylib_pages.preview_html(EXAMPLE, fmt=self.fmt, view="record", paper_href="p.html",
+        html = entrylib_pages.preview_html(EXAMPLE, fmt=self.fmt, view="record", writeup_href="w.html",
                                            record_href="r.html")
         self.assertIn('id="principal"', html)
-        self.assertIn('href="p.html"', html)
+        self.assertIn('href="w.html"', html)
         self.assertIn('href="r.html" aria-current="page"', html)
 
     def test_what_the_format_gives_is_what_the_page_shows(self):
@@ -76,6 +111,44 @@ class TestPreview(unittest.TestCase):
         html = entrylib_pages.preview_html(doc, fmt=self.fmt)
         self.assertIn("verifiability", self.fmt.asked)                   # the lights come from the format
         self.assertIn("Statistics and Probability", html)                # and the subfield's name
+        self.assertIn("study_of", self.fmt.asked)                        # the file is read through the format
+
+    def test_a_file_of_v047_with_its_study_and_entry(self):
+        doc = split(EXAMPLE)
+        doc["study"]["classification"] = {"subfield": "openalex:subfields/2613"}
+        title = EXAMPLE["paper"]["title"]
+        for f in (StandIn(), OldStandIn()):                              # with the format's accessors, or without
+            html = entrylib_pages.preview_html(doc, fmt=f)
+            self.assertIn(f"<title>Preview: {entrylib_pages.page.esc(title)}</title>", html)
+            self.assertIn("Statistics and Probability", html)
+            self.assertIn('data-view="write-up"', html)
+            self.assertNotIn('"paper"', json.dumps(doc))                 # the preview adds no `paper` to the file
+
+    def test_without_the_format_s_accessors_a_file_is_read_by_hand(self):
+        doc = json.loads(json.dumps(EXAMPLE))
+        doc["paper"].update(id="entrylib:2026.000001", version=1, study="eigen-checker")
+        with fmt.using(OldStandIn()):
+            self.assertEqual(fmt.entry_of(doc)["id"], doc["paper"]["id"])
+            self.assertNotIn("id", fmt.study_of(doc))
+            self.assertEqual(fmt.study_of(doc)["title"], doc["paper"]["title"])
+            self.assertEqual(fmt.study_of(doc)["lab_study"], "eigen-checker")
+            self.assertEqual(fmt.study_of(split(doc))["lab_study"], "eigen-checker")
+            self.assertEqual(fmt.entry_of({"study": {}}), {})
+
+    def test_the_score_of_the_claimset(self):
+        cids = [c["id"] for c in EXAMPLE["claims"]]
+        principal = EXAMPLE["paper"]["contributions"]
+        dots = {name: "green" for name, _ in entrylib_pages.score_html._groups()}
+        claim = {"score": 80, "band": "high", "dots": dots, "problems": [], "costs": {}}
+        scores = {"claimset": {"score": 74, "band": "medium", "dots": dots, "problems": [], "principal": principal,
+                               "lowest": principal[0], "lowest_score": 70},
+                  "claims": {c: dict(claim) for c in cids}, "novelty": {}, "problems": {},
+                  "note": "Scored by the rubric."}
+        html = entrylib_pages.score_html.section(scores, entry="entrylib:2026.000001@v1", url="https://e/p/x")
+        self.assertIn('id="score-entry"', html)
+        self.assertIn('data-entry="entrylib:2026.000001@v1"', html)
+        self.assertIn("of the entry", html)
+        self.assertIn("74/100", entrylib_pages.score_html.print_line(scores))
 
     def test_without_a_format_it_says_which_to_give(self):
         with self.assertRaises(entrylib_pages.FormatError) as e:
@@ -87,7 +160,7 @@ class TestPreview(unittest.TestCase):
     def test_use_sets_the_format_for_every_page(self):
         try:
             entrylib_pages.use(self.fmt)
-            self.assertIn('data-view="paper"', entrylib_pages.preview_html(EXAMPLE))
+            self.assertIn('data-view="write-up"', entrylib_pages.preview_html(EXAMPLE))
         finally:
             fmt._default = None
 
@@ -114,29 +187,29 @@ class TestPreview(unittest.TestCase):
         doc["artefacts"].append({"id": "A9", "kind": "figure", "uri": "files/figures/f.png", "shows": [eid],
                                  "description": "A figure."})
         out = entrylib_pages.preview_page(doc, fmt=self.fmt, file_url=lambda a: "data:image/png;base64,AAAA")
-        self.assertIn('<iframe id="paper"', out)
+        self.assertIn('<iframe id="write-up" title="Write-up"', out)
         self.assertIn('<iframe id="record"', out)
         self.assertIn('srcdoc="', out)
-        frames = dict(re.findall(r'<iframe id="(\w+)"[^>]* srcdoc="([^"]*)"', out))
-        paper, record = (html.unescape(frames[v]) for v in ("paper", "record"))
-        self.assertIn('data-view="paper"', paper)
-        self.assertIn('href="#to-record"', paper)                  # the switch shows the other view
-        self.assertIn('href="#to-paper"', record)
-        self.assertNotIn("#to-record#to-", paper)                   # the switch's own links are left as they are
-        for view in (paper, record):
+        frames = dict(re.findall(r'<iframe id="([\w-]+)"[^>]* srcdoc="([^"]*)"', out))
+        writeup, record = (html.unescape(frames[v]) for v in ("write-up", "record"))
+        self.assertIn('data-view="write-up"', writeup)
+        self.assertIn('href="#to-record"', writeup)                # the switch shows the other view
+        self.assertIn('href="#to-write-up"', record)
+        self.assertNotIn("#to-record#to-", writeup)                 # the switch's own links are left as they are
+        for view in (writeup, record):
             self.assertLessEqual(view.count("data:image/png;base64,AAAA"), 1)   # each figure written once per view
             self.assertNotIn('="data:', view)                     # images, links and sets take it from the table
-        self.assertIn('data-embedded-src="f1"', paper)
-        self.assertIn('data-embedded-href="f1"', paper)              # the pop-up opens the figure from its link
+        self.assertIn('data-embedded-src="f1"', writeup)
+        self.assertIn('data-embedded-href="f1"', writeup)              # the pop-up opens the figure from its link
         self.assertIn(":not([data-gallery])", out)                    # "View all figures" opens them, not the record
 
     def test_each_claim_heading_starts_its_tags_with_its_plan(self):
         doc = json.loads(json.dumps(EXAMPLE))
         by_id = {c["id"]: c for c in doc["claims"]}
-        by_id["C2"]["planning"] = "confirmatory_with_deviations"       # the principal claim: the paper view's article
-        paper = entrylib_pages.preview_html(doc, fmt=self.fmt)
+        by_id["C2"]["planning"] = "confirmatory_with_deviations"       # the principal claim: the write-up's article
+        writeup = entrylib_pages.preview_html(doc, fmt=self.fmt)
         first = "C2"
-        head = re.search(r'<article class="pv-claim" id="%s"><h3>.*?</h3>' % first, paper, re.S).group(0)
+        head = re.search(r'<article class="pv-claim" id="%s"><h3>.*?</h3>' % first, writeup, re.S).group(0)
         tags = re.search(r'<span class="pv-tags">(.*?)</span></h3>', head, re.S).group(1)
         self.assertTrue(tags.startswith('<span class="pv-how pv-plan pv-plan-conf"'))     # the plan, first
         self.assertIn('Confirmatory<a href="?view=record#%s"' % first, tags)              # * leads to the deviations
@@ -144,11 +217,11 @@ class TestPreview(unittest.TestCase):
         record = entrylib_pages.preview_html(doc, fmt=self.fmt, view="record")
         self.assertRegex(record, r'id="C2"><p class="cs-claim-meta">.*?C2.*?pv-plan-conf"')    # the record too
         by_id["C2"]["planning"] = "exploratory"
-        paper = entrylib_pages.preview_html(doc, fmt=self.fmt)
-        self.assertRegex(paper, r'id="C2"><h3>.*?pv-plan-expl" title="Exploratory: [^"]+">Exploratory<')
+        writeup = entrylib_pages.preview_html(doc, fmt=self.fmt)
+        self.assertRegex(writeup, r'id="C2"><h3>.*?pv-plan-expl" title="Exploratory: [^"]+">Exploratory<')
         del by_id["C2"]["planning"]
-        paper = entrylib_pages.preview_html(doc, fmt=self.fmt)
-        self.assertRegex(paper, r'id="C2"><h3>.*?pv-plan-none"[^>]*>Unstated<')              # no plan in the file
+        writeup = entrylib_pages.preview_html(doc, fmt=self.fmt)
+        self.assertRegex(writeup, r'id="C2"><h3>.*?pv-plan-none"[^>]*>Unstated<')              # no plan in the file
         self.assertNotIn("planned test", record)
 
     def test_the_support_card_counts_the_claims_by_plan_and_lists_them(self):
@@ -157,11 +230,11 @@ class TestPreview(unittest.TestCase):
             c["planning"] = "exploratory"
         doc["claims"][0]["planning"] = "planned_estimate"
         n = len(doc["claims"])
-        paper = entrylib_pages.preview_html(doc, fmt=self.fmt)
-        card = re.search(r'<ul class="plan-list".*?</ul><div class="cs-popup-only" hidden>.*?</div></div>', paper,
+        writeup = entrylib_pages.preview_html(doc, fmt=self.fmt)
+        card = re.search(r'<ul class="plan-list".*?</ul><div class="cs-popup-only" hidden>.*?</div></div>', writeup,
                          re.S).group(0)
-        self.assertLess(paper.index("plan-list"), paper.index("<h2>Claims</h2>") if "<h2>Claims</h2>" in paper
-                        else len(paper))                                                     # in the Support card
+        self.assertLess(writeup.index("plan-list"), writeup.index("<h2>Claims</h2>") if "<h2>Claims</h2>" in writeup
+                        else len(writeup))                                                     # in the Support card
         self.assertRegex(card, r'data-popup="plans-planned-estimate">.*?Planned<.*?<span class="plan-n">1</span>')
         self.assertRegex(card, r'data-popup="plans-exploratory">.*?<span class="plan-n">%d</span>' % (n - 1))
         pop = re.search(r'<div id="plans-planned-estimate" data-name="Planned claims · 1">(.*?)</div>', card,

@@ -33,7 +33,7 @@
   });
   nav.addEventListener("click", function (e) { if (e.target.closest("a")) close(); });
 
-  // The paper view's sections (design §7.4, *Sections*): headings inside Claims, not boxes of their own. Each has an
+  // The write-up's sections (design §7.4, *Sections*): headings inside Claims, not boxes of their own. Each has an
   // entry in the contents whose title opens the list of its claims and whose arrow (a.pv-toc-go) leads to the
   // heading. The section being read is the last whose heading has passed the line the observer watches; its entry
   // is marked. The lists are the reader's to open and close: nothing here does.
@@ -130,7 +130,7 @@ window.entrylibPopup = function (className, label) {
   popup.body.appendChild(figure);
   popup.dialog.addEventListener("close", function () { img.removeAttribute("src"); });
 
-  // A set of figures (the paper view, design §7.4): the page holds the set once (ol.pv-gallery, each item a
+  // A set of figures (the write-up, design §7.4): the page holds the set once (ol.pv-gallery, each item a
   // figure's address and caption), and a link names the set and where to start (data-gallery, data-i). The pop-up
   // then steps through the set: the buttons, or the arrow keys.
   var nav = document.createElement("div"), count = document.createElement("span");
@@ -195,12 +195,12 @@ window.entrylibPopup = function (className, label) {
   });
 })();
 
-// The paper view (design §7.4): the rows of a table that bear on a claim open in a pop-up (the page holds them in a
+// The write-up (design §7.4): the rows of a table that bear on a claim open in a pop-up (the page holds them in a
 // <template>; without this script the link goes to the claim whose evidence they are), and one button opens every
 // proof.
 (function () {
   "use strict";
-  if (!document.querySelector('.cs-page[data-view="paper"]')) return;
+  if (!document.querySelector('.cs-page[data-view="write-up"]')) return;
   var rows = window.HTMLDialogElement ? window.entrylibPopup("rows", "Table rows") : null;
   document.addEventListener("click", function (e) {
     if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -237,15 +237,15 @@ window.entrylibPopup = function (className, label) {
   }
   // Printing (the button, or the browser's own command): the page prints whole, with every proof and table open, and
   // is as it was afterwards. The Record folds and the notices stay shut: they are for checking, not for reading.
-  var paper = document.querySelector('.entry[data-view="paper"]');
-  if (!paper) return;
+  var writeup = document.querySelector('.entry[data-view="write-up"]');
+  if (!writeup) return;
   var opened = [];
   function openAll() {
     if (opened.length) return;
-    paper.querySelectorAll("details.pv-proof, details.cs-table-fold").forEach(function (d) {
+    writeup.querySelectorAll("details.pv-proof, details.cs-table-fold").forEach(function (d) {
       if (!d.open) { d.open = true; opened.push(d); }
     });
-    paper.querySelectorAll('img[loading="lazy"]').forEach(function (i) { i.loading = "eager"; });
+    writeup.querySelectorAll('img[loading="lazy"]').forEach(function (i) { i.loading = "eager"; });
   }
   window.addEventListener("beforeprint", openAll);
   window.addEventListener("afterprint", function () {
@@ -258,7 +258,7 @@ window.entrylibPopup = function (className, label) {
     print.addEventListener("click", function () {
       openAll();
       // the figures first: one that has not arrived would print as a gap
-      var waits = Array.prototype.map.call(paper.querySelectorAll("img"), function (i) {
+      var waits = Array.prototype.map.call(writeup.querySelectorAll("img"), function (i) {
         return i.complete ? null : new Promise(function (done) { i.onload = i.onerror = done; });
       });
       var all = Promise.all(waits), late = new Promise(function (done) { setTimeout(done, 4000); });
@@ -272,7 +272,7 @@ window.entrylibPopup = function (className, label) {
 // this script every section is open.
 window.entrylibOpen = (function () {
   "use strict";
-  // brief: claimset < 0.41.12; claims: the paper view's own section (design §7.4)
+  // brief: claimset < 0.41.12; claims: the write-up's own section (design §7.4)
   var OPEN = { summary: true, highlights: true, brief: true, principal: true, claims: true };
   var body = document.querySelector(".cs-body");
   function setOpen(section, open) {
@@ -349,7 +349,7 @@ window.entrylibOpen = (function () {
 
 // Claimset and claim pages: a link to an ID (a claim, evidence, a definition or term, an artefact, a reference, a score,
 // a correction) shows that item in a pop-up instead of moving the page; links inside it show the next item, with a way
-// back. The paper view holds the corrections for its pop-ups only (.cs-popup-only).
+// back. The write-up holds the corrections for its pop-ups only (.cs-popup-only).
 // Without this script the link goes to the item.
 (function () {
   "use strict";
@@ -407,17 +407,17 @@ window.entrylibOpen = (function () {
     if (!items.length) return null;
     var section = el.closest("section") || {};
     var data = section.dataset || {};
-    var paper = data.paper || document.title.split(" · ")[0];
+    var entry = data.entry || document.title.split(" · ")[0];
     var url = data.url || location.href.split("#")[0];
-    var whose = el.id === "score-paper" ? "the paper's score" : "the score of claim " + el.id.slice(6);
-    var text = "EntryLib scores " + paper + " (" + url + ") by its public rubric " +
+    var whose = el.id === "score-entry" ? "the entry's score" : "the score of claim " + el.id.slice(6);
+    var text = "EntryLib scores " + entry + " (" + url + ") by its public rubric " +
       "(https://github.com/entrylib/rubric/blob/main/RUBRIC.md). The issues below lower " + whose + ", each with " +
       "the points it costs and what would remove it. For each issue, suggest how to fix it: what to change or add " +
       "in the claimset, and where, following the specification and the skills (" + location.origin + "/skills/) " +
-      "and the paper, never from memory. If the paper does not have what an issue asks for, say so instead of " +
+      "and the study itself, never from memory. If the study does not have what an issue asks for, say so instead of " +
       "inventing it, and say which issues are not worth fixing, and why. Do not rewrite the claimset yet: give me " +
       "your suggestions, one per issue, and wait for me to decide which to make in a new version of " +
-      paper.split("@")[0] + ".\n\n" +
+      entry.split("@")[0] + ".\n\n" +
       Array.prototype.map.call(items, function (li) {
         return "- " + plain(li).replace(/\s+/g, " ").trim();
       }).join("\n") + "\n";
@@ -451,7 +451,7 @@ window.entrylibOpen = (function () {
     var section = t.el.closest("section.cs-section");
     var name = /^score-/.test(t.el.id) ? t.el.id.slice(6) : t.el.id;
     title.textContent = t.el.getAttribute("data-name") ||          // a correction: "Correction 2"
-      (name === "paper" ? "The paper" : name) + " · " + ((section && KINDS[section.id]) || "");
+      (name === "entry" ? "The entry" : name) + " · " + ((section && KINDS[section.id]) || "");
     content.replaceChildren(copy);
     back.hidden = trail.length < 2;
     foot.replaceChildren();
@@ -552,7 +552,7 @@ window.entrylibOpen = (function () {
   });
 })();
 
-// The status tag of a corrected paper (data-toggle) opens what changed, under the top line; without the script it
+// The status tag of a corrected entry (data-toggle) opens what changed, under the top line; without the script it
 // leads to Versions, which say the same.
 (function () {
   "use strict";
