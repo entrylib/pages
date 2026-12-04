@@ -120,6 +120,32 @@ main { min-height: 60vh; }
   align-items: stretch; }
 .hero-text { display: flex; flex-direction: column; justify-content: center; }
 @media (max-width: 900px) { .hero { grid-template-columns: minmax(0, 1fr); } }
+/* the home page's claim example (portal design §7.4, *Home*): one claim of a recent entry, of a fixed size */
+.claim-example { align-self: center; max-width: 24rem; background: var(--panel); border: 1px solid var(--rule-light);
+  border-radius: 6px; padding: 18px 20px; font-size: 15px; }
+.claim-example .ex-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 0 10px; }
+.claim-example .ex-from { margin: 0; font-size: 13px; color: var(--muted); }
+.claim-example .score-badge { text-decoration: none; }
+.claim-example h2 { font-size: 18px; line-height: 1.3; margin: 0 0 6px; display: -webkit-box; -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical; overflow: hidden; }
+.claim-example h2 a { color: inherit; text-decoration: none; }
+.claim-example h2 a:hover { text-decoration: underline; }
+.claim-example .ex-tags { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 6px; margin: 0 0 10px; }
+.claim-example .ex-tags a { text-decoration: none; }
+.claim-example .ex-tags a:hover { text-decoration: underline; }
+.claim-example .ex-statement { margin: 0 0 12px; line-height: 1.45; }
+.claim-example .ex-more { font-size: 14px; white-space: nowrap; }
+.claim-example .ex-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 10px; }
+.claim-example .ex-label, .claim-example .ex-limit .k { font-size: 13px; color: var(--muted); }
+.claim-example .ex-label { margin-right: 2px; }
+.claim-example .chip { display: inline-block; font-size: 13px; padding: 2px 8px; border: 1px solid var(--rule-light);
+  border-radius: 999px; background: var(--bg, #fff); color: var(--accent); text-decoration: none; }
+.claim-example .chip:hover { text-decoration: underline; }
+.claim-example .ex-limit { margin: 0 0 12px; font-size: 14px; }
+.claim-example .ex-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+  gap: 8px 14px; margin: 0; border-top: 1px solid var(--rule-light); padding-top: 10px; font-size: 14px; }
+.claim-example .ex-id { font-size: 13px; }
+@media (max-width: 900px) { .claim-example { align-self: start; max-width: none; } }
 .start-here { background: var(--panel); border: 1px solid var(--rule-light); border-radius: 6px; padding: 20px 24px; }
 .start-here h2 { margin: 0 0 10px; font-size: 20px; }
 .start-here ol { margin: 0 0 14px; padding-left: 22px; }
