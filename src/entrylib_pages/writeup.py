@@ -630,7 +630,9 @@ class _View:
         sym = d.get("symbol")
         symbol = f' <span class="pv-symbol">{self.text(sym)}</span>' if isinstance(sym, str) and sym.strip() else ""
         symbol += f' <span class="pv-how pv-key">{KEY_TERM}</span>' if did in self.key else ""
-        return (f'<div class="pv-term" id="{esc(did)}"><dt>{esc(pageview._s(d.get("term")))}{symbol}</dt>'
+        # its own address, to copy and share (design §7.4, *Write-up*: every term has a link of its own)
+        link = f' <a class="pv-term-link" href="#{esc(did)}" title="Link to this term">{esc(did)}</a>'
+        return (f'<div class="pv-term" id="{esc(did)}"><dt>{esc(pageview._s(d.get("term")))}{symbol}{link}</dt>'
                 f'<dd>{self.text(d.get("definition", ""))}{pageview._def_tables(self.text, d)}</dd></div>')
 
     def terms_block(self, c):
