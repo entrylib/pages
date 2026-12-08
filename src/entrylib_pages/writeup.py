@@ -18,7 +18,7 @@ taken from the file is escaped.
 
 import re
 
-from .format import DIGITS, study_of
+from .format import DIGITS, derived, study_of
 
 from . import page as pageview
 from . import score_html
@@ -86,7 +86,8 @@ KEY_CLAIM, KEY_TERM = "key claim", "key term"
 
 class _View:
     def __init__(self, doc, record, P, scores, claim_url=None):
-        self.doc, self.record, self.P, self.claim_url = doc, record, P, claim_url
+        # `doc` as P reads it: with the values a file of v0.48 or later writes once (format.derived)
+        self.doc, self.record, self.P, self.claim_url = P.doc, record, P, claim_url
         self.claims = {c["id"]: c for c in P.claims}
         self.evidence = {e["id"]: e for e in P.evidence}
         self.defs = {d["id"]: d for d in P.defs}
@@ -684,6 +685,7 @@ def render(doc, record, file_url=None, ref_text=None, number=None, scores=None, 
     (`render_parts`); `claim_url(id)`: the address of a claim's own page, or None; `cited`: what the site knows of
     the entries the claimset cites claims and definitions from (`render_parts`). `extra` also holds what the pop-ups
     of the cited claims and definitions show."""
+    doc = derived(doc)                                  # once for the whole view (format.derived)
     token = DIGITS.set(number if callable(number) else None)
     try:
         P = pageview._Claimset(doc, file_url=file_url, ref_text=ref_text, cited=cited)
@@ -718,6 +720,7 @@ def claim_block(doc, cid, record, file_url=None, ref_text=None, number=None, sco
     block, made by the same code, with every term it uses before it (on its own page no term has been met yet).
     (html, extra, users): `extra` is what the block's pop-ups and viewer need, which the page appends; `users`, the
     claims of the claimset that depend on it or use it in a proof. `cited`: as for `render`."""
+    doc = derived(doc)                                  # once for the whole view (format.derived)
     token = DIGITS.set(number if callable(number) else None)
     try:
         P = pageview._Claimset(doc, file_url=file_url, ref_text=ref_text, cited=cited)

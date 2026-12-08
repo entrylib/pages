@@ -7,12 +7,15 @@ before submitting, so that what the author sees is what will be published.
     preview_page(doc, fmt=…, scores=None, cited=None, …)  -> one self-contained HTML file: both views, with a switch
     preview_html(doc, fmt=…, scores=None, view="write-up", cited=None, …) -> a self-contained HTML page of one view
     use(fmt)                                         -> the claimset format every page of this process is drawn with
+    derived(doc)                                     -> the claimset as the pages read it (format.derived), for a
+                                                        caller that draws several parts of one page from it
     stylesheet()                                     -> the page view's stylesheet (claimset.css)
     VIEWS                                            -> the views of an entry's page: "write-up", "record"
 
 It imports nothing but the standard library. What a page needs of the claimset format (how values are written, the
-verifiability the platform computes, subfield names, a file's study and entry) is given by the caller: `claimset.pages.FORMAT`, see
-entrylib_pages.format.
+verifiability the platform computes, subfield names, a file's study and entry, and the values a file of v0.48 or later
+writes once, where earlier files wrote them) is given by the caller: `claimset.pages.FORMAT`, see entrylib_pages.format.
+Every page reads the claimset through `derived(doc)` (entrylib_pages.format), once per drawing.
 """
 
 import html as _html
@@ -22,9 +25,9 @@ from importlib import resources
 
 from . import entry_page, page
 from .entry_page import VIEWS
-from .format import FormatError, study_of, use, using
+from .format import FormatError, derived, study_of, use, using
 
-__all__ = ["VIEWS", "FormatError", "file_url", "preview_html", "preview_page", "stylesheet", "use"]
+__all__ = ["VIEWS", "FormatError", "derived", "file_url", "preview_html", "preview_page", "stylesheet", "use"]
 __version__ = "0.9.0"
 
 #: EntryLib's address: figures already published there (a new version keeps them) are shown from it.
@@ -74,8 +77,8 @@ def preview_html(doc, fmt=None, scores=None, view="write-up", note="", writeup_h
     target: {"entrylib:2026.000013@v6#C4": {"latest": 7}} when a later version of that entry is published,
     {"status": "retracted"} (or "removed"); the page then marks the cited item ("· v7 published", "· retracted").
     Links to EntryLib's pages (an identifier, a cited claim) go to the site, since the page is opened from disk."""
-    from .format import using
     with using(fmt):
+        doc = derived(doc)                              # once: what follows reads it as given (format.derived)
         main = entry_page.preview_main(doc, base_url=SITE, bar=BAR, statement=note, scores=scores, view=view,
                                        writeup_href=writeup_href, record_href=record_href, file_url=file_url,
                                        cited=cited)
@@ -142,6 +145,8 @@ def preview_page(doc, fmt=None, scores=None, note="", file_url=file_url, cited=N
     each view showing the other. The file's address keeps the view shown (`#record`, `#record:E13`). Figures that
     `file_url` gives as `data:` URIs are written once per view, so the file is whole: it shows them wherever it is
     opened. `cited`: as for `preview_html`."""
+    with using(fmt):
+        doc = derived(doc)                              # once for both views (format.derived)
     views = {}
     for view in VIEWS:
         one = _once(preview_html(doc, fmt=fmt, scores=scores, view=view, note=note, writeup_href="#to-write-up",

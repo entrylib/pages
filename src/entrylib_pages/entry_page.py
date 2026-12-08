@@ -2,7 +2,6 @@
 published (design §7.4 of the portal). Moved here from the portal's site.py so that the portal and `claimset preview`
 draw the same page; the portal wraps it in its own chrome (header, footer, routes)."""
 
-import json
 import re
 
 from . import page as pageview
@@ -245,7 +244,9 @@ def render(doc, file_url=None, ref_text=None, scores=None, pages=(), claim=None,
     design §7.6) and which claims link to a page of their own (`pages`, the current version's principal claims,
     design §7.8). `claim`: the one claim a claim's page shows, whose main evidence keeps its small tables open
     (design §7.4, *Tables*). `cited`: what the site knows of the entries the claimset cites claims and definitions
-    from, by target ({"latest": 7}, {"status": "retracted"}; design §7.4, *Cited claims and definitions*)."""
+    from, by target ({"latest": 7}, {"status": "retracted"}; design §7.4, *Cited claims and definitions*). `doc` is
+    read with the values a file of v0.48 or later writes once (format.derived), as every entry point here reads it."""
+    doc = fmt.derived(doc)
     key = refs.url_key(fmt.entry_of(doc).get("id"))
     extra = {"ref_text": ref_text} if ref_text else {}
     if cited:
@@ -278,6 +279,7 @@ def not_claimed(doc):
     """The section *Not claimed* (design §7.6): the claimset's planned proofs that give no claim of their own and went into
     no claim (claimset §3.1.1, `exploration.not_claimed` without `into`), one item each; those with `into` are shown
     under their claims (page.earlier_block). (html, count of what it lists); ("", 0) when it lists nothing."""
+    doc = fmt.derived(doc)
     entries = pageview.not_claimed_entries(doc)
     items = [x for x in entries if not x.get("into")]
     if not items:
@@ -324,6 +326,7 @@ def _writeup_body(doc, parts, record, more, *, file_url=None, ref_text=None, sco
     order, as a list of HTML; `writeup.render`'s result, whose `extra` the page appends). `parts`: the record's
     `render_parts`; `record`: the address of the record of the same version; `more`: the contents' entries after
     the sections (Score, Not claimed, Versions); `cited`: what the site knows of the cited entries (`render`)."""
+    doc = fmt.derived(doc)
     view = writeupview.render(doc, record, file_url=file_url, ref_text=ref_text, number=number, scores=scores,
                             claim_url=claim_url, cited=cited)
     blocks = dict(parts.get("blocks") or {})
@@ -403,12 +406,14 @@ def preview_main(doc, *, base_url, bar, statement, scores=None, title="Confirm a
     HTML: what confirming means. A preview has no identifier, version, citation or files of its own yet: it shows
     none, and links to no claim page. `file_url`: where its figures are shown from (previews.file_url). `cited`: what
     the site knows of the entries it cites claims and definitions from (`render`)."""
-    d = json.loads(json.dumps(doc))
+    d = fmt.derived(doc)
     # the renderer names claims by the entry's identifier; a preview has none yet, so it takes one that links nowhere
-    # (in a file of v0.46 or earlier, the identifier is `paper.id`; from v0.47, `entry.id`)
-    holder = d["paper"] if isinstance(d.get("paper"), dict) else d.setdefault("entry", {})
-    if isinstance(holder, dict):
-        holder.setdefault("id", PREVIEW_ID)
+    # (in a file of v0.46 or earlier, the identifier is `paper.id`; from v0.47, `entry.id`), in a copy: `doc` is
+    # left as it is
+    where = "paper" if isinstance(d.get("paper"), dict) else "entry"
+    holder = d.get(where, {})
+    if isinstance(holder, dict) and "id" not in holder:
+        d = fmt.replaced(d, where, dict(holder, id=PREVIEW_ID))
     parts = render(d, file_url, None, scores, (), cited=cited)
     unclaimed, n_unclaimed = not_claimed(d)
     more = (('<li><a href="#score">Score</a></li>' if scores else "")

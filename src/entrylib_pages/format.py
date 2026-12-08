@@ -21,7 +21,20 @@ and, optionally (a format of claimset < 0.47 lacks them, and the page then reads
     study_of(doc) -> dict    the claimset's `study` object (what the research says: title, licence, summary, …)
     entry_of(doc) -> dict    its `entry` object (identifier, version, status, date: the entry's publication record)
 
-both for a file of any version: a file of v0.46 or earlier has one `paper` object, which they split.
+both for a file of any version: a file of v0.46 or earlier has one `paper` object, which they split; and, optionally
+(a format of claimset < 0.48 lacks it, and the page then reads the file as it is written):
+
+    with_derived_values(doc) -> dict    a copy of the claimset in which every value a file of v0.48 or later writes
+                  once, or not at all because other fields determine it, is also where files before v0.48 wrote it
+                  (a test's `verdict`, an evidence object's `preregistered`, the corrections of the source in
+                  `converted_from.corrections` or `published_as.corrections`, an observation's unit, a claim's role,
+                  planning and limitations, the exploration's counts); a file of an earlier version, copied as it is
+
+The page code reads files as v0.47 wrote them, so every drawing reads the claimset through `derived` (below): once per
+drawing, since each entry point passes its result on, and that result is never derived again. A caller that draws
+several parts of one page (the portal: `entry_page.render`, `_writeup_body`, `not_claimed`) may pass `derived(doc)` to
+each, so that it is derived once. The verifiability the platform computes is computed from the file as given. A claim
+bundle (`claimset.claim.claim_bundle`, which carries the derived values) is drawn as it is.
 
 Within the page code the names below stand for the active object's, so the code reads as it did when it imported them
 from `claimset.render`.
@@ -115,7 +128,7 @@ DIGITS = _Digits()
 
 
 def verifiability(doc):
-    return current().verifiability(doc)
+    return current().verifiability(getattr(doc, "source", doc))     # the file as given, not the derived copy
 
 
 def subfield_name(sid):
@@ -165,3 +178,41 @@ def entry_of(doc):
         e = f.entry_of(doc)
         return e if isinstance(e, dict) else {}
     return _by_hand(doc, "entry")
+
+
+# ---------- the values a file of v0.48 or later writes once ----------
+
+class Derived(dict):
+    """A claimset as a page reads it: the format's `with_derived_values` of `source`, the file as given. A page never
+    derives it again."""
+    __slots__ = ("source",)
+
+
+def derived(doc):
+    """The claimset `doc` as the page code reads it (spec v0.48 §2.2, *Derived values*): the format's
+    `with_derived_values(doc)`, in which each value a file of v0.48 or later writes once is also where files before
+    v0.48 wrote it. `doc` itself when it is already that (a `Derived`), when it is a claim bundle (`bundle_of`, spec
+    §2.3: the claimset package makes it from the derived file, and the values derived again from the bundle alone,
+    without the rest of the file, would differ: a principal claim's role, the corrections), when the format given lacks
+    `with_derived_values` (claimset < 0.48: the file is read as written) or when no format is given yet."""
+    if isinstance(doc, Derived) or not isinstance(doc, dict) or "bundle_of" in doc:
+        return doc
+    f = _given()
+    derive = getattr(f, "with_derived_values", None) if f is not None else None
+    if not callable(derive):
+        return doc
+    out = derive(doc)
+    if not isinstance(out, dict):
+        return doc
+    shown = Derived(out)
+    shown.source = doc
+    return shown
+
+
+def replaced(doc, key, value):
+    """A copy of `doc`'s top level with `key` set to `value`, read as `doc` is (derived or not). `doc` is unchanged."""
+    out = Derived(doc) if isinstance(doc, Derived) else dict(doc)
+    if isinstance(doc, Derived):
+        out.source = doc.source
+    out[key] = value
+    return out

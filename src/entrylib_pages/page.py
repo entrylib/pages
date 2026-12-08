@@ -10,7 +10,10 @@ of writing values (numbers, intervals, statistics) this view shares.
 
 The view is derived mechanically from a valid claimset file, like the reading view (render.py), and adds nothing that
 is not in the file except what is computed from it: the support lights (from verifiability, §5), the selection of
-claims under Highlights when the authors gave no highlights, and the author-year labels of references.
+claims under Highlights when the authors gave no highlights, and the author-year labels of references. A file of v0.48
+or later writes some values once, or not at all when other fields determine them (a test's verdict, an evidence
+object's registration, the corrections of its source); the view reads every file through `format.derived`, which puts
+each where files before v0.48 wrote it.
 
 Everything taken from the file is escaped: the view is safe to publish however the file was written. Links are made
 only to the file's own objects (#C3), to ORCID and doi.org, and to http(s) addresses the file gives. Images (figures,
@@ -31,6 +34,7 @@ import json
 import re
 
 from .format import DIGITS
+from .format import derived
 from .format import entry_of as fmt_entry_of
 from .format import interval as _interval
 from .format import number as _num
@@ -260,6 +264,7 @@ class _Claimset:
     """The claimset's objects indexed, and what is computed once for the whole view."""
 
     def __init__(self, doc, file_url=None, ref_text=None, cited=None):
+        doc = derived(doc)                                  # each value where files before v0.48 wrote it (format.py)
         self.doc = doc
         self.person = None                                  # the site's choices (render_parts): people,
         self.marker = None                                  # what marks a claim,
