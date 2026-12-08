@@ -350,6 +350,8 @@ window.entrylibOpen = (function () {
 // Claimset and claim pages: a link to an ID (a claim, evidence, a definition or term, an artefact, a reference, a score,
 // a correction) shows that item in a pop-up instead of moving the page; links inside it show the next item, with a way
 // back. The write-up holds the corrections for its pop-ups only (.cs-popup-only).
+// A claim or definition cited from another entry (data-popup, its link going to its page on EntryLib) opens what the
+// page holds of it (.cs-cited-peek): under a violet rule, its name, its statement and a link to its page.
 // Without this script the link goes to the item.
 (function () {
   "use strict";
@@ -455,6 +457,13 @@ window.entrylibOpen = (function () {
     content.replaceChildren(copy);
     back.hidden = trail.length < 2;
     foot.replaceChildren();
+    var cited = t.el.classList.contains("cs-cited-peek");
+    popup.dialog.classList.toggle("cited", cited);
+    var out = cited && copy.querySelector(".cited-foot a");       // its page on EntryLib, at the foot
+    if (out) {
+      copy.querySelector(".cited-foot").remove();
+      foot.appendChild(out);
+    }
     var inPage = document.createElement("button");
     inPage.type = "button";
     inPage.className = "button-quiet";
@@ -484,7 +493,7 @@ window.entrylibOpen = (function () {
     return true;
   }
   document.addEventListener("click", function (e) {
-    var a = e.target.closest('a[href^="#"]');
+    var a = e.target.closest('a[href^="#"], a[data-popup]');
     if (!a || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || a.closest(".cs-toc")) return;
     if (!(body.contains(a) || a.closest(".panel") || a.closest(".cs-header") ||
           (popup && popup.dialog.contains(a)))) return;

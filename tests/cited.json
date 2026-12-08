@@ -1,0 +1,56 @@
+{
+  "schema_version": "0.48",
+  "entry": {"id": "entrylib:2026.000099", "version": 1, "date": "2026-12-08"},
+  "study": {
+    "title": "When does sMAPE reward the median?",
+    "licence": "CC-BY-4.0",
+    "classification": {"subfield": "openalex:subfields/2613"},
+    "contributions": ["C1", "C2"],
+    "origin": "native"
+  },
+  "contributors": [
+    {"id": "P1", "type": "human", "name": "Ada Example", "positions": ["guarantor"]}
+  ],
+  "cited_claims": [
+    {"target": "entrylib:2026.000013@v6#C4", "name": "sMAPE targets a weighted median",
+     "statement": "Let the actual $y$ be positive. A forecast $f$ has the lowest expected sMAPE only if the actuals below $f$ and those above it carry equal total [[D5:weight]] $w(y, f) = \\frac{y}{(y + f)^2}$, as C2 shows."}
+  ],
+  "cited_definitions": [
+    {"target": "entrylib:2026.000013@v6#D5", "term": "weight", "symbol": "$w(y,f)$",
+     "definition": "For a positive actual $y$ and a positive forecast $f$, $w(y,f) = \\frac{y}{(y+f)^2}$: how much the actual pulls the forecast that minimises expected sMAPE."}
+  ],
+  "definitions": [
+    {"id": "D1", "term": "log-symmetric", "kind": "concept",
+     "definition": "An actual $y$ is log-symmetric about $m$ when $\\log y - \\log m$ and $\\log m - \\log y$ have the same distribution."}
+  ],
+  "claims": [
+    {"id": "C1", "name": "For log-symmetric actuals, sMAPE rewards the median", "type": "formal", "role": "principal",
+     "planning": "confirmatory",
+     "statement": "If $y$ is [[D1:log-symmetric]] about $m$, the forecast with the lowest expected sMAPE is $m$, the median of the actual, where every actual counts by its [[2026.000013@v6#D5:weight]].",
+     "depends_on": ["entrylib:2026.000013@v6#C4"],
+     "support": [{"kind": "formal_proof", "evidence": "E1"}]},
+    {"id": "C2", "name": "For log-symmetric actuals, sMAPE and MAE reward the same forecast", "type": "formal",
+     "role": "principal", "planning": "confirmatory",
+     "statement": "If $y$ is [[D1:log-symmetric]] about $m$, the forecasts with the lowest expected sMAPE and the lowest expected absolute error are both $m$.",
+     "depends_on": ["C1", "entrylib:2026.000013@v6#C4"],
+     "support": [{"kind": "argument", "warrant": "W1"},
+                 {"kind": "cited", "reference": "R1"},
+                 {"kind": "cited", "reference": "R2"}]}
+  ],
+  "evidence": [
+    {"id": "E1", "profile": "formal",
+     "description": "A proof from the weighted-median property of sMAPE.",
+     "steps": [
+       {"id": "S1", "statement": "By entrylib:2026.000013@v6#C4, a forecast is a target when the actuals below it and above it carry equal total weight.", "rule": "cited"},
+       {"id": "S2", "statement": "At $f = m$ the ratios $y/m$ and $m/y$ have the same distribution, so the two sides balance.", "rule": "algebra"},
+       {"id": "S3", "statement": "So $m$ is the target.", "rule": "conclusion"}
+     ]}
+  ],
+  "warrants": [
+    {"id": "W1", "text": "The median minimises expected absolute error, and C1 gives the sMAPE target."}
+  ],
+  "references": [
+    {"id": "R1", "target": "10.1016/j.ijforecast.2006.03.001", "id_type": "doi"},
+    {"id": "R2", "target": "entrylib:2026.000013@v6#C4", "id_type": "claimset"}
+  ]
+}

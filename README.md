@@ -15,9 +15,9 @@ the author's machine before a claimset is submitted, so that what the author see
 ## What it draws
 
 - **The write-up**: the claims in reading order under the claimset's sections, each with its evidence, proof or
-  figures, the terms it uses and the assumptions it rests on.
+  figures, the terms it uses, the assumptions it rests on and the claims of other entries it rests on.
 - **The record**: every object of the claimset by kind (claims, evidence, definitions, assumptions, limitations,
-  artefacts, references), to check what the entry rests on.
+  the claims and definitions it cites from other entries, references, artefacts), to check what the entry rests on.
 - **The panel and the contents**: the Support score and its parts when they are given (the scores are computed by
   [EntryLib's rubric](https://github.com/entrylib/rubric), not here), the claims by kind, conflicts of interest, and
   the sections of the page.
@@ -61,12 +61,17 @@ html = entrylib_pages.preview_html(doc, fmt=FORMAT, view="record")   # the recor
 ```
 
 - `entrylib_pages.preview_html(doc, fmt=None, scores=None, view="write-up", note="", writeup_href=…, record_href=…,
-  file_url=…)`: the page of one view (`view` "write-up" or "record"), with the site's stylesheets and script inlined. By default, figures the claimset names by
+  file_url=…, cited=None)`: the page of one view (`view` "write-up" or "record"), with the site's stylesheets and script inlined. By default, figures the claimset names by
   relative path (`files/figures/a.png`) are shown from beside the page, so write it in the folder that holds the
   claimset and its files; figures already published on EntryLib are shown from there. `file_url(artefact)` gives a
   figure's address instead (a URL or a `data:` URI, to embed it; None leaves it out). `scores`: the rubric's, if the
-  caller has them.
-- `entrylib_pages.preview_page(doc, fmt=None, scores=None, note="", file_url=…)`: one file holding the write-up and
+  caller has them. `cited`: what the caller knows of the entries the claimset cites claims and definitions from
+  (claimset v0.48, `cited_claims` and `cited_definitions`), by target: `{"entrylib:2026.000013@v6#C4": {"latest": 7}}`
+  when a later version of that entry is published, `{"status": "retracted"}` when it is retracted; the page then marks
+  the cited claim "· v7 published" or "· retracted". Without it nothing is marked. The portal passes the same to
+  `entry_page.render`, `entry_page._writeup_body`, `entry_page.preview_main`, `writeup.render` and
+  `writeup.claim_block`.
+- `entrylib_pages.preview_page(doc, fmt=None, scores=None, note="", file_url=…, cited=None)`: one file holding the write-up and
   the record, each drawn by `preview_html` in a frame of its own, with the switch at the top of each showing the other;
   its address keeps the view (`#write-up`, `#record`, `#record:E13`). Figures `file_url` gives as `data:` URIs are written once per
   view (`claimset preview` draws with it).

@@ -3,14 +3,17 @@
 of writing values (numbers, intervals, statistics) this view shares.
 
     render_parts(doc, file_url=None, ref_text=None, digits=None, number=None, person=None, marker=None,
-                 claim_url=None) -> HTML fragments: header,
+                 claim_url=None, cited=None) -> HTML fragments: header,
                                        nav, body (and the title, the origin label, the brief, the sections)
     render_html(doc)  -> a whole page, with the stylesheet inline, for previewing a claimset locally
     origin(doc)       -> the origin label: lab, lab · record withheld, converted or native
 
 The view is derived mechanically from a valid claimset file, like the reading view (render.py), and adds nothing that
 is not in the file except what is computed from it: the support lights (from verifiability, §5), the selection of
-claims under Highlights when the authors gave no highlights, and the author-year labels of references.
+claims under Highlights when the authors gave no highlights, and the author-year labels of references. A file of v0.48
+or later writes some values once, or not at all when other fields determine them (a test's verdict, an evidence
+object's registration, the corrections of its source); the view reads every file through `format.derived`, which puts
+each where files before v0.48 wrote it.
 
 Everything taken from the file is escaped: the view is safe to publish however the file was written. Links are made
 only to the file's own objects (#C3), to ORCID and doi.org, and to http(s) addresses the file gives. Images (figures,
@@ -22,7 +25,7 @@ A site may also write out references the file gives only by identifier (`ref_tex
 Maths in text ($...$) is MathML (mathml.py), which browsers show without a script; `code` in backticks is code.
 
 Order: Summary (when the claimset has one), Highlights, Context, Definitions (grouped by kind), Assumptions, Principal claims, Supporting claims, Evidence,
-Limitations, Open questions, References, Artefacts. The classes are stable: a site styles them with claimset.css, or
+Limitations, Open questions, Cited claims, Cited definitions, References, Artefacts. The classes are stable: a site styles them with claimset.css, or
 its own rules.
 """
 
@@ -31,6 +34,7 @@ import json
 import re
 
 from .format import DIGITS
+from .format import derived
 from .format import entry_of as fmt_entry_of
 from .format import interval as _interval
 from .format import number as _num
@@ -167,6 +171,38 @@ def _global_link(m):
     return f'<a class="global-id" href="/p/{key}{version}{"#" + obj if obj else ""}">{esc(m.group(0))}</a>'
 
 
+# ---------- what an entry takes from other entries (claimset v0.48: cited_claims, cited_definitions) ----------
+
+def cited_items(doc, key):
+    """The cited claims (`key` "cited_claims") or cited definitions ("cited_definitions") of a claimset: those whose
+    `target` is an EntryLib identifier, in the file's order, each once."""
+    found = {}
+    for x in doc.get(key) or [] if isinstance(doc.get(key), list) else []:
+        if isinstance(x, dict) and isinstance(x.get("target"), str) and GLOBAL_ID.fullmatch(x["target"]):
+            found.setdefault(x["target"], x)
+    return found
+
+
+def cited_label(target):
+    """What a cited item is called on the page: its target without `entrylib:` (`2026.000013@v6#C4`)."""
+    return target[len("entrylib:"):] if target.startswith("entrylib:") else target
+
+
+def cited_href(target):
+    """The page of a cited item on EntryLib, the version cited, as _global_link builds it: /p/2026.000013@v6#C4."""
+    m = GLOBAL_ID.fullmatch(target)
+    return f"/p/{m.group(1)}{m.group(2) or ''}" + (f"#{m.group(3)}" if m.group(3) else "")
+
+
+def cited_anchor(target):
+    """The id of a cited item's pop-up in the page: cited-2026.000013-v6-C4."""
+    return "cited-" + re.sub(r"[^\w.-]", "-", cited_label(target)).replace("--", "-")
+
+
+#: A cited entry's status the pages name, given by the site (`cited=`).
+CITED_STATUS = ("retracted", "removed")
+
+
 def linked(s):
     """Text escaped, with EntryLib identifiers linked."""
     out, last = [], 0
@@ -227,7 +263,8 @@ def _first_sentence(text, limit=160):
 class _Claimset:
     """The claimset's objects indexed, and what is computed once for the whole view."""
 
-    def __init__(self, doc, file_url=None, ref_text=None):
+    def __init__(self, doc, file_url=None, ref_text=None, cited=None):
+        doc = derived(doc)                                  # each value where files before v0.48 wrote it (format.py)
         self.doc = doc
         self.person = None                                  # the site's choices (render_parts): people,
         self.marker = None                                  # what marks a claim,
@@ -260,6 +297,13 @@ class _Claimset:
         self.not_claimed = not_claimed_entries(doc)
         self.lab_record = lab_record_uri(doc)
         self.hypotheses = hypothesis_claims(self.claims)
+        # what the entry takes from other entries (claimset v0.48), by target; cited definitions also by the key their
+        # term markers use, the target without `entrylib:`; and what the site knows of each cited entry (`cited`)
+        self.cited_claims = cited_items(doc, "cited_claims")
+        self.cited_defs = cited_items(doc, "cited_definitions")
+        self.cited_terms = {cited_label(t): d for t, d in self.cited_defs.items()}
+        self.cited_info = cited if isinstance(cited, dict) else {}
+        self.foreign = None                                 # the cited entry whose text is being written (_cited_text)
 
     # ---------- references ----------
     def _reference_labels(self):
@@ -453,9 +497,12 @@ class _Claimset:
         for m in FORMULA_MARK.finditer(s):
             out.append(self._maths_in(s[last:m.start()]))
             tid, inner = m.group(1), self._maths_in(m.group(2))
-            d = self.by_id.get(tid)
+            d = None if self.foreign else self.by_id.get(tid)
             kind = "ref" if d is not None and d in self.refs else "term" if d is not None and d in self.defs else None
-            out.append(f'<a class="{kind}" href="#{esc(tid)}">{inner}</a>' if kind else inner)
+            if self.foreign or tid in self.cited_terms:
+                out.append(self._marker(tid, inner, None))
+            else:
+                out.append(f'<a class="{kind}" href="#{esc(tid)}">{inner}</a>' if kind else inner)
             last = m.end()
         out.append(self._maths_in(s[last:]))
         return "".join(out)
@@ -483,8 +530,10 @@ class _Claimset:
         for m in TERM.finditer(s):
             out.append(self._plain(s[last:m.start()]))
             tid, shown = m.group(1), m.group(2)
-            d = self.by_id.get(tid)
-            if d is not None and d in self.refs:          # a citation marker (claimset §8 rule 14)
+            d = None if self.foreign else self.by_id.get(tid)
+            if self.foreign or tid in self.cited_terms:     # a cited term, or a marker of a cited entry's own text
+                out.append(self._marker(tid, esc(shown), shown))
+            elif d is not None and d in self.refs:          # a citation marker (claimset §8 rule 14)
                 tip = self.labels.get(tid) or tid
                 out.append(f'<a class="ref" href="#{esc(tid)}" title="{esc(tip)}">{esc(shown)}</a>')
             elif d is not None and d in self.defs:
@@ -496,6 +545,79 @@ class _Claimset:
         out.append(self._plain(s[last:]))
         return "".join(out)
 
+    def _marker(self, tid, inner, shown):
+        """A term marker that names what another entry holds: a cited definition (`[[2026.000013@v6#D5:weight]]`), shown
+        as a local term's marker is, opening its definition in the pop-up; or, in a cited claim's or definition's own
+        text, a marker of that entry's objects (`[[D5:weight]]`), linked to the object in its entry."""
+        if not self.foreign and tid in self.cited_terms:
+            d = self.cited_terms[tid]
+            tip = f' title="{esc(_s(d.get("term", "")) + ": " + _first_sentence(_s(d.get("definition", ""))))}"' \
+                if shown is not None else ""
+            return (f'<a class="term" href="{esc(cited_href(d["target"]))}" data-popup="{esc(cited_anchor(d["target"]))}"'
+                    f'{tip}>{inner}</a>')
+        if re.fullmatch(r"\d{4}\.\d{6,}(?:@v\d+)?(?:#[A-Z]+\d+(?:\.\d+)*)?", tid):
+            return f'<a class="term" href="{esc(cited_href("entrylib:" + tid))}">{inner}</a>'
+        if re.fullmatch(r"[A-Z]+\d+(?:\.\d+)*", tid):
+            return f'<a class="term" href="{esc(self.foreign)}#{esc(tid)}">{inner}</a>'
+        return inner
+
+    def cited_link(self, target, name=False):
+        """A cited claim or definition named by its label (`2026.000013@v6#C4`), and with `name` its name: one violet
+        link to its page on EntryLib, which the script opens in the pop-up (cited_peeks) instead."""
+        x = self.cited_claims.get(target) or self.cited_defs.get(target) or {}
+        inner = f'<span class="cited-id">{esc(cited_label(target))}</span>'
+        called = x.get("name") if target in self.cited_claims else x.get("term")
+        if name and isinstance(called, str) and called.strip():
+            shown = re.sub(r"</?a\b[^>]*>", "", self._cited_text(target, " ".join(called.split())))
+            inner += f' <span class="cited-name">{shown}</span>'
+        return (f'<a class="cited-ref" href="{esc(cited_href(target))}" data-popup="{esc(cited_anchor(target))}" '
+                f'title="{esc(target)}">{inner}</a>')
+
+    def cited_mark(self, target):
+        """What the site knows of a cited entry (`cited`, render_parts): "· v7 published" when a later version is
+        published, "· retracted" when the entry is; '' when it says nothing."""
+        info = self.cited_info.get(target)
+        if not isinstance(info, dict):
+            return ""
+        words = []
+        latest, m = info.get("latest"), GLOBAL_ID.fullmatch(target)
+        version = int(m.group(2)[2:]) if m and m.group(2) else None
+        if isinstance(latest, int) and not isinstance(latest, bool) and latest > (version or 0):
+            words.append(f"v{latest} published")
+        if info.get("status") in CITED_STATUS:
+            words.append(info["status"])
+        return "".join(f' <span class="cited-mark">· {esc(w)}</span>' for w in words)
+
+    def _cited_text(self, target, s, statement=False):
+        """A text of a cited claim or definition, written as the entry it comes from has it: its formulae and code as
+        here, its term markers and citations linked to that entry, its own IDs as text."""
+        m = GLOBAL_ID.fullmatch(target)
+        before, self.foreign = self.foreign, f"/p/{m.group(1)}{m.group(2) or ''}"
+        try:
+            return self.statement(s) if statement else self.text(s)
+        finally:
+            self.foreign = before
+
+    def cited_peeks(self, targets=None):
+        """What the pop-up shows of each cited claim and definition (page.js), held hidden in the page: the name (or
+        the term) as its title, the statement (or the definition), and at its foot the label linking to its page on
+        EntryLib. `targets`: those to hold, by default every one."""
+        out = []
+        for t, x in list(self.cited_claims.items()) + list(self.cited_defs.items()):
+            if targets is not None and t not in targets:
+                continue
+            claim = t in self.cited_claims
+            called = x.get("name") if claim else x.get("term")
+            title = _readable(" ".join(called.split())) if isinstance(called, str) else ""
+            text = self._cited_text(t, _s(x.get("statement", "")) if claim else _s(x.get("definition", "")), claim)
+            sym = x.get("symbol")
+            if not claim and isinstance(sym, str) and sym.strip():
+                text = f"{self._cited_text(t, sym)}: {text}"
+            out.append(f'<div class="cs-cited-peek" id="{esc(cited_anchor(t))}" data-name="{esc(title or cited_label(t))}">'
+                       f'<div class="pv-statement">{text}</div><p class="cited-foot"><a class="cited-out" '
+                       f'href="{esc(cited_href(t))}" title="{esc(t)}">{esc(cited_label(t))} \u2197</a></p></div>')
+        return f'<div class="cs-popup-only" hidden>{"".join(out)}</div>' if out else ""
+
     def _plain(self, s):
         """Plain text: escaped, EntryLib identifiers and the file's own items (claimset §8 rule 13) linked, a blank line
         kept as a break between paragraphs (§8 rule 15)."""
@@ -506,13 +628,16 @@ class _Claimset:
             last, kept = 0, []
             for m in GLOBAL_ID.finditer(para):
                 kept.append(self._items(para[last:m.start()]))
-                kept.append(_global_link(m))
+                cited = m.group(0) in self.cited_claims or m.group(0) in self.cited_defs
+                kept.append(self.cited_link(m.group(0)) if cited else _global_link(m))
                 last = m.end()
             kept.append(self._items(para[last:]))
             out.append("".join(kept))
         return "".join(out)
 
     def _items(self, s):
+        if self.foreign:                                    # a cited entry's own IDs: not this entry's objects
+            return esc(s)
         out, last = [], 0
         for m in LOCAL_ID.finditer(s):
             oid, sub = m.group(1), m.group(2)
@@ -1016,7 +1141,11 @@ def _claim(P, c, principal=False):
     if sup:
         links.append(" · ".join(sup))
     if c.get("depends_on"):
-        links.append('<span class="k">Uses:</span> ' + P.ids(c["depends_on"]))
+        # this entry's claims, then the cited claims it uses (claimset v0.48), each opening in the pop-up
+        deps = [t for t in c["depends_on"] if isinstance(t, str)]
+        cited = [t for t in deps if t in P.cited_claims]
+        uses = [P.ids([t for t in deps if t not in cited]), ", ".join(P.cited_link(t) for t in cited)]
+        links.append('<span class="k">Uses:</span> ' + ", ".join(u for u in uses if u))
     if c.get("assumptions"):
         links.append('<span class="k">Assumes:</span> ' + P.ids(c["assumptions"]))
     if c.get("limitations"):
@@ -1485,7 +1614,7 @@ def _section(sid, title, items, intro=""):
 
 
 def render_parts(doc, file_url=None, ref_text=None, digits=None, number=None, person=None, marker=None,
-                 claim_url=None, byline=None, claim=None):
+                 claim_url=None, byline=None, claim=None, cited=None):
     """The page view of a claimset in parts, each HTML: `header` (title, guarantor, authors, source, licence and
     keywords), `nav` (the sections with their counts), `body` (the sections), plus `title`, `origin` (lab, converted,
     native), `brief` (the IDs shown under Highlights, and whether they were selected automatically) and `lights` (claims per
@@ -1507,7 +1636,10 @@ def render_parts(doc, file_url=None, ref_text=None, digits=None, number=None, pe
     (before, after the meta line), or None for its support light. `claim_url(id)` gives the address of a claim's own
     page, which its ID then links to, or None. `blocks` holds each section's HTML by its id, for a site that arranges
     the sections itself. `claim`: the ID of the one claim a page shows (a claim's page), whose main evidence alone
-    keeps its small tables open; by default every claim's does."""
+    keeps its small tables open; by default every claim's does. `cited`: what the site knows of the entries the
+    claimset cites claims and definitions from (claimset v0.48), by target, {"entrylib:2026.000013@v6#C4":
+    {"latest": 7}} when a later version is published, {"status": "retracted"} (or "removed"); each is then marked
+    beside the cited item ("· v7 published", "· retracted"). Without it nothing is marked."""
     if callable(number):
         rounding = number
     elif isinstance(digits, int) and not isinstance(digits, bool) and digits > 0:
@@ -1516,13 +1648,14 @@ def render_parts(doc, file_url=None, ref_text=None, digits=None, number=None, pe
         rounding = None
     token = DIGITS.set(rounding)
     try:
-        return _render_parts(doc, file_url, ref_text, person, marker, claim_url, byline, claim)
+        return _render_parts(doc, file_url, ref_text, person, marker, claim_url, byline, claim, cited)
     finally:
         DIGITS.reset(token)
 
 
-def _render_parts(doc, file_url, ref_text, person=None, marker=None, claim_url=None, byline=None, claim=None):
-    P = _Claimset(doc, file_url, ref_text)
+def _render_parts(doc, file_url, ref_text, person=None, marker=None, claim_url=None, byline=None, claim=None,
+                  cited=None):
+    P = _Claimset(doc, file_url, ref_text, cited)
     if claim is not None:
         P.main = {main_evidence(c) for c in P.claims if c["id"] == claim} - {None}
     P.byline = byline if callable(byline) else None
@@ -1665,6 +1798,28 @@ def _render_parts(doc, file_url, ref_text, person=None, marker=None, claim_url=N
             bits.append(P.ref(a["reference"]))
         return (f'<li id="{esc(a["id"])}"><span class="cs-id">{esc(a["id"])} · {" · ".join(bits)}</span> {name}</li>')
 
+    def cited_list(items, claims):
+        """The cited claims or definitions (claimset v0.48) as a plain list: each its label, its name (or its term)
+        and what the site knows of its entry, then its statement (or its definition) in smaller type; and, hidden,
+        what their pop-ups show."""
+        rows = []
+        for t, x in items.items():
+            if claims:
+                called = _s(x.get("name") or "")
+                name = f' <span class="cited-name">{P._cited_text(t, " ".join(called.split()))}</span>' if called else ""
+                body = P._cited_text(t, _s(x.get("statement", "")), True)
+            else:
+                sym = x.get("symbol")
+                symbol = (f' <span class="pv-symbol">{P._cited_text(t, sym)}</span>'
+                          if isinstance(sym, str) and sym.strip() else "")
+                name = f' <span class="cited-name"><strong>{esc(_s(x.get("term", "")))}</strong>{symbol}</span>'
+                body = P._cited_text(t, _s(x.get("definition", "")))
+            rows.append(f'<li><p class="cited-head">{P.cited_link(t)}{name}{P.cited_mark(t)}</p>'
+                        f'<div class="cited-statement">{body}</div></li>')
+        if not rows:
+            return []
+        return [f'<ul class="cited-list">{"".join(rows)}</ul>' + P.cited_peeks(set(items))]
+
     summary = P.study.get("summary") if isinstance(P.study.get("summary"), str) and P.study["summary"].strip() \
         else None                                       # the authors' summary, first (spec §3.1)
     sections = [
@@ -1680,6 +1835,9 @@ def _render_parts(doc, file_url, ref_text, person=None, marker=None, claim_url=N
         ("questions", "Open questions", question_items),
         ("corrections", "Corrections to " + P.against.removeprefix("the "),
          [_correction_item(P, corr) for corr in P.corrections]),
+        # what the entry takes from other entries, with the works it cites (claimset v0.48)
+        ("cited-claims", "Cited claims", cited_list(P.cited_claims, True)),
+        ("cited-definitions", "Cited definitions", cited_list(P.cited_defs, False)),
         ("references", "References", [f'<ol class="cs-refs">{reference_list()}</ol>']
          if P.refs else []),
         ("artefacts", "Artefacts", [f'<ul class="cs-artefacts">{"".join(artefact(a) for a in P.artefacts)}</ul>']
@@ -1688,6 +1846,7 @@ def _render_parts(doc, file_url, ref_text, person=None, marker=None, claim_url=N
     counts = {"definitions": len(P.defs), "assumptions": len(assumptions), "principal": len(principal),
               "supporting": len(supporting), "evidence": len(P.evidence) + len(P.warrants),
               "limitations": len(P.limitations), "questions": len(P.questions), "corrections": len(P.corrections),
+              "cited-claims": len(P.cited_claims), "cited-definitions": len(P.cited_defs),
               "references": len({P.work.get(b["id"], b["id"]) for b in P.refs}),      # entries: a cited claimset once
               "artefacts": len(P.artefacts)}
     body, nav, shown, blocks = [], [], [], {}

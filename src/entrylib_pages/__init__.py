@@ -4,15 +4,18 @@ The claimset format (the `claimset` package) defines what a claimset says; this 
 it is an entry. The portal draws its pages with it, and `claimset preview` draws the same page on the author's machine
 before submitting, so that what the author sees is what will be published.
 
-    preview_page(doc, fmt=…, scores=None, …)         -> one self-contained HTML file: both views, with a switch
-    preview_html(doc, fmt=…, scores=None, view="write-up", …) -> a self-contained HTML page of one view
+    preview_page(doc, fmt=…, scores=None, cited=None, …)  -> one self-contained HTML file: both views, with a switch
+    preview_html(doc, fmt=…, scores=None, view="write-up", cited=None, …) -> a self-contained HTML page of one view
     use(fmt)                                         -> the claimset format every page of this process is drawn with
+    derived(doc)                                     -> the claimset as the pages read it (format.derived), for a
+                                                        caller that draws several parts of one page from it
     stylesheet()                                     -> the page view's stylesheet (claimset.css)
     VIEWS                                            -> the views of an entry's page: "write-up", "record"
 
 It imports nothing but the standard library. What a page needs of the claimset format (how values are written, the
-verifiability the platform computes, subfield names, a file's study and entry) is given by the caller: `claimset.pages.FORMAT`, see
-entrylib_pages.format.
+verifiability the platform computes, subfield names, a file's study and entry, and the values a file of v0.48 or later
+writes once, where earlier files wrote them) is given by the caller: `claimset.pages.FORMAT`, see entrylib_pages.format.
+Every page reads the claimset through `derived(doc)` (entrylib_pages.format), once per drawing.
 """
 
 import html as _html
@@ -22,10 +25,10 @@ from importlib import resources
 
 from . import entry_page, page
 from .entry_page import VIEWS
-from .format import FormatError, study_of, use, using
+from .format import FormatError, derived, study_of, use, using
 
-__all__ = ["VIEWS", "FormatError", "file_url", "preview_html", "preview_page", "stylesheet", "use"]
-__version__ = "0.8.1"
+__all__ = ["VIEWS", "FormatError", "derived", "file_url", "preview_html", "preview_page", "stylesheet", "use"]
+__version__ = "0.9.0"
 
 #: EntryLib's address: figures already published there (a new version keeps them) are shown from it.
 SITE = "https://entrylib.org"
@@ -61,7 +64,7 @@ def file_url(a):
 
 
 def preview_html(doc, fmt=None, scores=None, view="write-up", note="", writeup_href="?view=write-up",
-                 record_href="?view=record", file_url=file_url):
+                 record_href="?view=record", file_url=file_url, cited=None):
     """The claimset `doc` as EntryLib will show it, as one HTML document: its write-up (`view` "write-up") or its
     record ("record"), with the site's stylesheets and script inlined; `writeup_href` and `record_href` are the two
     views' addresses
@@ -69,11 +72,17 @@ def preview_html(doc, fmt=None, scores=None, view="write-up", note="", writeup_h
     paths, so the page is written in the folder that holds the claimset and its files. `scores`: the rubric's, if
     the caller has them (`claimset score`); without them the panel shows "–". `note`: HTML under the bar. `fmt`: the
     claimset format to draw with (`claimset.pages.FORMAT`), unless `use` gave one. `file_url`: where a figure is
-    shown from, given its artefact (a URL, a `data:` URI, or None to leave it out); by default by its relative path."""
-    from .format import using
+    shown from, given its artefact (a URL, a `data:` URI, or None to leave it out); by default by its relative path.
+    `cited`: what the caller knows of the entries the claimset cites claims and definitions from (claimset v0.48), by
+    target: {"entrylib:2026.000013@v6#C4": {"latest": 7}} when a later version of that entry is published,
+    {"status": "retracted"} (or "removed"); the page then marks the cited item ("· v7 published", "· retracted").
+    Links to EntryLib's pages (an identifier, a cited claim) go to the site, since the page is opened from disk."""
     with using(fmt):
+        doc = derived(doc)                              # once: what follows reads it as given (format.derived)
         main = entry_page.preview_main(doc, base_url=SITE, bar=BAR, statement=note, scores=scores, view=view,
-                                       writeup_href=writeup_href, record_href=record_href, file_url=file_url)
+                                       writeup_href=writeup_href, record_href=record_href, file_url=file_url,
+                                       cited=cited)
+        main = main.replace('href="/p/', f'href="{SITE}/p/')
         title = page.esc(study_of(doc).get("title") or "Preview")
     return ("<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">"
             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
@@ -130,16 +139,18 @@ def _once(html):
     return html.replace("</body>", (_FILL % table) + "</body>", 1)
 
 
-def preview_page(doc, fmt=None, scores=None, note="", file_url=file_url):
+def preview_page(doc, fmt=None, scores=None, note="", file_url=file_url, cited=None):
     """The claimset `doc` as EntryLib will show it, as one HTML file: its write-up and its record, each drawn as
     `preview_html` draws it (with its own stylesheet and script, in a frame of its own), and the switch at the top of
     each view showing the other. The file's address keeps the view shown (`#record`, `#record:E13`). Figures that
     `file_url` gives as `data:` URIs are written once per view, so the file is whole: it shows them wherever it is
-    opened."""
+    opened. `cited`: as for `preview_html`."""
+    with using(fmt):
+        doc = derived(doc)                              # once for both views (format.derived)
     views = {}
     for view in VIEWS:
         one = _once(preview_html(doc, fmt=fmt, scores=scores, view=view, note=note, writeup_href="#to-write-up",
-                                 record_href="#to-record", file_url=file_url))
+                                 record_href="#to-record", file_url=file_url, cited=cited))
         views[view] = one.replace("</body>", _TO_OTHER + "</body>", 1)
     with using(fmt):
         title = page.esc(study_of(doc).get("title") or "Preview")

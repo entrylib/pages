@@ -4,7 +4,7 @@ or address of the published paper. Pure functions of the file; nothing here read
 import re
 import urllib.parse
 
-from .format import study_of
+from .format import derived, study_of
 
 #: A claimset's identifier on EntryLib, provisional or as a DOI (claimset spec §7): what its addresses are made from.
 ID_RE = re.compile(r"^(?:doi:10\.\d{4,9}/claimset\.|entrylib:)(\d{4})\.(\d{6,})$")
@@ -36,7 +36,9 @@ def _clean(value):
 
 
 def doi(doc):
-    """The DOI of the published paper this claimset restates, or None."""
+    """The DOI of the published paper this claimset restates, or None. Read with the values a file of v0.48 or later
+    writes once (format.derived): a submission of v0.48 does not write `study.origin`."""
+    doc = derived(doc)
     study = study_of(doc)
     if study.get("origin") == "converted":
         cf = study.get("converted_from") or {}
