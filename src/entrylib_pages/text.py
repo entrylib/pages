@@ -1,7 +1,8 @@
 """Text from a claimset shown outside the package's page view (cards, notices, score reasons, tooltips): term markup
 removed and mathematics rendered, by the claimset package's own MathML (design §7.4). Everything is escaped.
 
-    plain(text)       -> the text without term markup ([[D1:term]] -> term)
+    plain(text)       -> the text without term markup ([[D1:term]] -> term, and a cited definition's
+                         [[2026.000013@v6#D5:weight]] -> weight)
     html(text)        -> escaped HTML, mathematics as MathML in the line
     one_line(text)    -> one line of plain text, mathematics as its LaTeX without dollars (titles, descriptions)
     readable(text)    -> plain text with mathematics as the symbols a reader sees (tooltips, which hold no markup)
@@ -12,7 +13,9 @@ import re
 
 from . import page as pageview
 
-TERM_MARKUP = re.compile(r"\[\[D\d+:([^\]]*)\]\]")
+#: A term marker: a definition of the file (`[[D1:term]]`) or a cited definition of an entry, named by its target
+#: without the prefix (`[[2026.000013@v6#D5:weight]]`, claimset v0.48 §3.15).
+TERM_MARKUP = re.compile(r"\[\[(?:\d{4}\.\d{6,}@v[1-9]\d*#)?D\d+:([^\]]*)\]\]")
 INLINE_MATH = re.compile(r"\$\$(.+?)\$\$|\$([^$\s][^$]*?)\$", re.S)
 TAG = re.compile(r"<annotation[^>]*>.*?</annotation>|<[^>]+>", re.S)
 

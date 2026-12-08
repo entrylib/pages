@@ -167,6 +167,15 @@ class TestCited(unittest.TestCase):
         with using(self.fmt):
             self.assertNotIn("cited-claims", entrylib_pages.page.render_parts(doc)["blocks"])
 
+    def test_plain_text_names_a_cited_definition_by_its_term(self):
+        """Cards, tooltips and the descriptions search engines read (text.plain and the helpers on it) show a cited
+        definition's marker as its term, as they show a local one."""
+        from entrylib_pages import text
+        s = "Each error is multiplied by its [[2026.000013@v6#D5:weight]] and its [[D2:scale]]."
+        self.assertEqual(text.plain(s), "Each error is multiplied by its weight and its scale.")
+        self.assertEqual(text.one_line(s), "Each error is multiplied by its weight and its scale.")
+        self.assertNotIn("[[", text.html(s) + text.readable(s))
+
     def test_the_site_s_script_and_palette(self):
         js, css = entrylib_pages.static("page.js"), entrylib_pages.static("site.css")
         self.assertIn("closest('a[href^=\"#\"], a[data-popup]')", js)  # a link to another entry opens its pop-up
