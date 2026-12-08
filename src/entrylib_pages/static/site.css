@@ -935,6 +935,33 @@ form.inline { display: inline; margin-left: 8px; }
 .pv-evidence > * { margin-top: 0; margin-bottom: 0; min-width: 0; max-width: 100%; }
 .pv-rests { font-size: 16px; }
 .pv-rests .pv-label { display: inline; margin-right: 6px; }
+/* What an entry takes from other entries (design §7.4, *Cited claims and definitions*): the cited violet, used for
+   that alone. Its text colour is 6.9:1 on the light ground, 8.4:1 on the dark. Its links are named under .cs-body (the
+   page and the pop-up) so that they win over the page view's link colour, which comes later. */
+:root { --cited: #5b4b8a; --cited-bg: #f4f1fa; --cited-rule: #d9d1ec; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --cited: #bcaef0; --cited-bg: #1e1b28; --cited-rule: #3a3450; }
+}
+:root[data-theme="dark"] { --cited: #bcaef0; --cited-bg: #1e1b28; --cited-rule: #3a3450; }
+.cs-body a.cited-ref, .cs-body a.cited-ref:visited { color: var(--cited); text-decoration: underline dotted var(--cited);
+  text-underline-offset: 3px; overflow-wrap: anywhere; }
+.cs-body a.cited-ref:hover { text-decoration-style: solid; }
+.cited-ref .cited-id { font-weight: 600; }
+.cited-ref .cited-name { color: var(--ink); }
+.cited-mark { font-size: 13px; color: var(--medium); white-space: nowrap; }
+.pv-term.cited-term { border-left: 2px solid var(--cited); padding-left: 10px; margin-left: -4px; }
+.cs-body a.cited-term-link, .cs-body a.cited-term-link:visited { margin-left: 0.6em; font-size: 15px; font-weight: 400; color: var(--cited);
+  text-decoration: underline dotted var(--cited); text-underline-offset: 3px; overflow-wrap: anywhere; }
+dialog.peek.cited { border-top: 4px solid var(--cited); }
+dialog.peek.cited .peek-foot { justify-content: flex-end; }
+dialog.peek.cited .pv-statement { margin: 14px 0; }
+.cs-body a.cited-out, .cs-body a.cited-out:visited { color: var(--cited); font-weight: 600; text-decoration: none;
+  border-bottom: 1px solid currentColor; }
+.cited-list { list-style: none; margin: 0; padding: 0; }
+.cited-list > li { padding: 10px 0; border-bottom: 1px solid var(--rule-light); }
+.cited-head { margin: 0; }
+.cited-head .cited-name { margin-left: 4px; }
+.cited-statement { margin: 4px 0 0; font-size: 15px; }
 .pv-beside { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px 16px; padding: 12px 14px; background: var(--panel); border-radius: 4px; font-size: 16px; }
 .pv-beside p { margin: 0 0 5px; }
 .pv-beside .pv-links { margin: 0; color: var(--muted); }

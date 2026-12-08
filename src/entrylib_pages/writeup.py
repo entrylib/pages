@@ -8,7 +8,7 @@ a claim, the other claims of the claimset that bear on it, with the observations
 holds of a claim besides (its plan, its checks, its score) is one click away, and everything else is on the record
 page, which the view links to.
 
-    render(doc, record, file_url=None, ref_text=None, number=None, scores=None, claim_url=None)
+    render(doc, record, file_url=None, ref_text=None, number=None, scores=None, claim_url=None, cited=None)
         -> {"sections": [(id, title, count, html)], "extra": html}
 
 Nothing here decides what a field means: the view reads the fields the claimset format defines (`name`, `summary`,
@@ -25,8 +25,10 @@ from . import score_html
 from . import text as textview
 from .page import esc
 
-#: A formula, a term mark or code: claim IDs inside them are left alone.
-SEGMENT = re.compile(r"\$\$.+?\$\$|\$[^$\s][^$]*?\$|\\\(.+?\\\)|\[\[[^\]]+\]\]|`[^`]+`", re.S)
+#: A formula, a term mark, code or an EntryLib identifier: claim IDs inside them are left alone (the C4 of
+#: entrylib:2026.000013@v6#C4 is another entry's).
+SEGMENT = re.compile(r"\$\$.+?\$\$|\$[^$\s][^$]*?\$|\\\(.+?\\\)|\[\[[^\]]+\]\]|`[^`]+`|"
+                     + pageview.GLOBAL_ID.pattern, re.S)
 CLAIM_REF = re.compile(r"\bC\d+\b")
 #: The mark of a statement's part, (a), (b), … (claimset §8 rule 11).
 PART = re.compile(r"(?:(?<=[\s:;.])|^)\(([a-h])\)\s")
@@ -91,6 +93,7 @@ class _View:
         self.arts = {a["id"]: a for a in P.artefacts}
         self.refs = {b["id"]: b for b in P.refs}
         self.warrants = {w["id"]: w for w in P.warrants}
+        self.cited_terms = P.cited_terms                    # cited definitions, by their markers' key (claimset v0.48)
         self.people = {c["id"]: c for c in _dicts(doc.get("contributors")) if isinstance(c.get("id"), str)}
         self.all_scores = scores
         self.scores = (scores or {}).get("claims") if isinstance(scores, dict) else None
@@ -341,11 +344,14 @@ class _View:
         return '<div class="pv-evidence"><p class="pv-label">Evidence</p>' + "".join(out) + "</div>"
 
     def support(self, c):
-        """Under a statement: its proof, its evidence, its argument, the work it rests on."""
+        """Under a statement: its proof, its evidence, its argument, the work it rests on: one line, "Rests on", with
+        the claims of other entries it depends on (claimset v0.48) and the works it cites."""
         out, proof = [], self.proof(c)
         if proof is not None:
             out.append(self.proof_block(proof))
         checked = []
+        cited = [t for t in _strs(c.get("depends_on")) if t in self.P.cited_claims]
+        rests = [self.P.cited_link(t, name=True) + self.P.cited_mark(t) for t in dict.fromkeys(cited)]
         for sp in _dicts(c.get("support")):
             kind = sp.get("kind")
             e = self.evidence.get(sp.get("evidence")) if isinstance(sp.get("evidence"), str) else None
@@ -356,9 +362,11 @@ class _View:
                     out.append(self.evidence_block(c, sp, e))
             elif kind == "cited":
                 rid = sp.get("reference")
-                where = (self.P.ref(rid, sp.get("locator")) if rid in self.refs
-                         else esc(pageview._s(sp.get("target") or "")))
-                out.append(f'<p class="pv-rests"><span class="pv-label">Rests on</span> {where}</p>')
+                target = self.refs[rid].get("target") if rid in self.refs else sp.get("target")
+                if target in cited:                         # the cited claim itself, named once
+                    continue
+                rests.append(self.P.ref(rid, sp.get("locator")) if rid in self.refs
+                             else esc(pageview._s(sp.get("target") or "")))
             elif kind == "argument":
                 w = self.warrants.get(sp.get("warrant") or c.get("warrant"))
                 if w is not None:
@@ -367,6 +375,8 @@ class _View:
         if checked:
             out.append(f'<p class="pv-more">Its formulae were also checked on numbers: {", ".join(checked)} in the '
                        f'record.</p>')
+        if rests:
+            out.append(f'<p class="pv-rests"><span class="pv-label">Rests on</span> {" · ".join(rests)}</p>')
         return "".join(out)
 
     def beside(self, c):
@@ -596,16 +606,24 @@ class _View:
 
     # ---------- terms ----------
     def named(self, text):
-        return [m.group(1) for m in pageview.TERM.finditer(text or "") if m.group(1) in self.defs]
+        return [m.group(1) for m in pageview.TERM.finditer(text or "")
+                if m.group(1) in self.defs or m.group(1) in self.cited_terms]
 
     def new_terms(self, c):
+        """The definitions of this claimset a claim is the first to use (first_uses without the cited ones: the
+        portal's LaTeX export sets out these)."""
+        return [d for d in self.first_uses(c) if d in self.defs]
+
+    def first_uses(self, c):
         """The definitions a claim is the first to use, in the order it names them (in its statement, in `about`,
-        in the steps of its proof), each after the definitions its own text names."""
+        in the steps of its proof), each after the definitions its own text names; a cited definition (claimset
+        v0.48) by its markers' key, `2026.000013@v6#D5`."""
         named = self.named(c.get("statement") if isinstance(c.get("statement"), str) else "")
         about = c.get("about") if isinstance(c.get("about"), dict) else {}
         for key in ("subject", "object", "comparator", "conditions"):
             v = about.get(key)
-            named += [x for x in _strs(v if isinstance(v, list) else [v]) if x in self.defs]
+            named += [x if x in self.defs else pageview.cited_label(x) for x in _strs(v if isinstance(v, list) else [v])
+                      if x in self.defs or x in self.P.cited_defs]    # a cited definition by its target
         e = self.proof(c)
         for st in _dicts((e or {}).get("steps")):
             named += self.named(st.get("statement") if isinstance(st.get("statement"), str) else "")
@@ -615,7 +633,7 @@ class _View:
             if did in self.introduced or did in out or depth > 20:
                 return
             out.append(did)                                 # held first, so that two terms naming each other end
-            mine = self.defs[did].get("definition")
+            mine = self.defs[did].get("definition") if did in self.defs else None    # a cited one's are its entry's
             for inner in self.named(mine if isinstance(mine, str) else ""):
                 add(inner, depth + 1)
             out.remove(did)
@@ -625,7 +643,21 @@ class _View:
         self.introduced += out
         return out
 
+    def cited_term(self, key):
+        """A cited definition among the terms a claim uses (claimset v0.48): as a local term, marked by a violet rule,
+        with its label linking to its page on EntryLib where a local term shows its ID."""
+        d, P = self.cited_terms[key], self.P
+        t = d["target"]
+        sym = d.get("symbol")
+        symbol = (f' <span class="pv-symbol">{P._cited_text(t, sym)}</span>'
+                  if isinstance(sym, str) and sym.strip() else "")
+        link = f' <a class="cited-term-link" href="{esc(pageview.cited_href(t))}" title="{esc(t)}">{esc(key)}</a>'
+        return (f'<div class="pv-term cited-term"><dt>{esc(pageview._s(d.get("term")))}{symbol}{link}</dt>'
+                f'<dd>{P._cited_text(t, pageview._s(d.get("definition", "")))}</dd></div>')
+
     def term(self, did):
+        if did not in self.defs:
+            return self.cited_term(did)
         d = self.defs[did]
         sym = d.get("symbol")
         symbol = f' <span class="pv-symbol">{self.text(sym)}</span>' if isinstance(sym, str) and sym.strip() else ""
@@ -636,23 +668,25 @@ class _View:
                 f'<dd>{self.text(d.get("definition", ""))}{pageview._def_tables(self.text, d)}</dd></div>')
 
     def terms_block(self, c):
-        new = self.new_terms(c)
+        new = self.first_uses(c)
         if not new:
             return ""
         return (f'<div class="pv-defs"><p class="pv-label">Term{"s" if len(new) != 1 else ""} this claim uses</p>'
                 f'<dl class="pv-terms">{"".join(self.term(d) for d in new)}</dl></div>')
 
 
-def render(doc, record, file_url=None, ref_text=None, number=None, scores=None, claim_url=None):
+def render(doc, record, file_url=None, ref_text=None, number=None, scores=None, claim_url=None, cited=None):
     """The section of the write-up that is its own, [(id, title, count, html)]: *Claims*, in reading order, each
     with the terms it is the first to use before it; `extra`, what the page holds besides (the sets of figures the
     viewer steps through, the rows a pop-up shows); and `parts`, the claimset's sections the claims stand under,
     [(the heading's id, title, [claim IDs in the section's order])], [] without sections. `record`: the address of
     the record page of the same version; `number`: how numbers are written, as the record page writes them
-    (`render_parts`); `claim_url(id)`: the address of a claim's own page, or None."""
+    (`render_parts`); `claim_url(id)`: the address of a claim's own page, or None; `cited`: what the site knows of
+    the entries the claimset cites claims and definitions from (`render_parts`). `extra` also holds what the pop-ups
+    of the cited claims and definitions show."""
     token = DIGITS.set(number if callable(number) else None)
     try:
-        P = pageview._Claimset(doc, file_url=file_url, ref_text=ref_text)
+        P = pageview._Claimset(doc, file_url=file_url, ref_text=ref_text, cited=cited)
         V = _View(doc, record, P, scores, claim_url)
         if V.parts:                                     # under the claimset's own headings
             claims = "".join(f'<h2 class="pv-sec" id="sec-{i}">{esc(title)}</h2>'
@@ -660,7 +694,7 @@ def render(doc, record, file_url=None, ref_text=None, number=None, scores=None, 
                              for i, (title, cids) in enumerate(V.parts, 1))
         else:
             claims = "".join(V.claim(V.claims[cid]) for cid in V.shown)
-        rest = len(P.defs) - len(V.introduced)
+        rest = len(P.defs) - len([d for d in V.introduced if d in V.defs])     # cited definitions are not counted
         other = (f'<p class="pv-more">{rest} more definition{"s" if rest != 1 else ""} that no claim names (designs, '
                  f'data, cases) {"are" if rest != 1 else "is"} on <a href="{esc(record)}#definitions">the record '
                  f'page</a>.</p>' if rest > 0 else "")
@@ -672,24 +706,25 @@ def render(doc, record, file_url=None, ref_text=None, number=None, scores=None, 
                      '<p class="pv-lead"><button type="button" class="button-quiet pv-open-all" hidden '
                      'data-open="Open all proofs" data-close="Close all proofs">Open all proofs</button></p>'
                      f'{claims}{other}</section>')]
-        return {"sections": sections, "extra": "".join(V.galleries.values()) + "".join(V.panels),
+        return {"sections": sections, "extra": "".join(V.galleries.values()) + "".join(V.panels) + P.cited_peeks(),
                 "parts": [(f"sec-{i}", title, list(cids)) for i, (title, cids) in enumerate(V.parts, 1)]}
     finally:
         DIGITS.reset(token)
 
 
-def claim_block(doc, cid, record, file_url=None, ref_text=None, number=None, scores=None, claim_url=None):
+def claim_block(doc, cid, record, file_url=None, ref_text=None, number=None, scores=None, claim_url=None,
+                cited=None):
     """One claim as the write-up shows it, for the claim's own page (design §7.4, *A leaner entry page*): the same
     block, made by the same code, with every term it uses before it (on its own page no term has been met yet).
     (html, extra, users): `extra` is what the block's pop-ups and viewer need, which the page appends; `users`, the
-    claims of the claimset that depend on it or use it in a proof."""
+    claims of the claimset that depend on it or use it in a proof. `cited`: as for `render`."""
     token = DIGITS.set(number if callable(number) else None)
     try:
-        P = pageview._Claimset(doc, file_url=file_url, ref_text=ref_text)
+        P = pageview._Claimset(doc, file_url=file_url, ref_text=ref_text, cited=cited)
         V = _View(doc, record, P, scores, claim_url)
         block = V.claim(V.claims[cid])
         users = sorted((x for x, c in V.claims.items()
                         if x != cid and (cid in _strs(c.get("depends_on")) or cid in V.needs(c))), key=_number_of)
-        return block, "".join(V.galleries.values()) + "".join(V.panels), users
+        return block, "".join(V.galleries.values()) + "".join(V.panels) + P.cited_peeks(), users
     finally:
         DIGITS.reset(token)

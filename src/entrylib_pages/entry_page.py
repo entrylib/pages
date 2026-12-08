@@ -239,14 +239,17 @@ def byline(role, people, models=None):
     return None
 
 
-def render(doc, file_url=None, ref_text=None, scores=None, pages=(), claim=None):
+def render(doc, file_url=None, ref_text=None, scores=None, pages=(), claim=None, cited=None):
     """The claimset package's page view of `doc`, with the site's choices: how numbers are written, how people are
     shown, how references given by DOI are written out, what marks a claim (its score and dots, and its novelty,
     design §7.6) and which claims link to a page of their own (`pages`, the current version's principal claims,
     design §7.8). `claim`: the one claim a claim's page shows, whose main evidence keeps its small tables open
-    (design §7.4, *Tables*)."""
+    (design §7.4, *Tables*). `cited`: what the site knows of the entries the claimset cites claims and definitions
+    from, by target ({"latest": 7}, {"status": "retracted"}; design §7.4, *Cited claims and definitions*)."""
     key = refs.url_key(fmt.entry_of(doc).get("id"))
     extra = {"ref_text": ref_text} if ref_text else {}
+    if cited:
+        extra["cited"] = cited
     if claim is not None:
         extra["claim"] = claim
     return pageview.render_parts(doc, file_url=file_url, number=number,
@@ -314,14 +317,15 @@ def view_switch(key, view, writeup_href=None, record_href=None, what="entry"):
 WRITEUP_KEEPS = ("assumptions", "limitations", "questions", "references")
 
 
-def _writeup_body(doc, parts, record, more, *, file_url=None, ref_text=None, scores=None, claim_url=None):
+def _writeup_body(doc, parts, record, more, *, file_url=None, ref_text=None, scores=None, claim_url=None,
+                  cited=None):
     """The paper view's own part (design §7.4, *Write-up*), for a published paper and for a preview (§4.2):
     (the opening: the Summary that stands with the header; the contents; the sections from the Summary on, in
     order, as a list of HTML; `writeup.render`'s result, whose `extra` the page appends). `parts`: the record's
     `render_parts`; `record`: the address of the record of the same version; `more`: the contents' entries after
-    the sections (Score, Not claimed, Versions)."""
+    the sections (Score, Not claimed, Versions); `cited`: what the site knows of the cited entries (`render`)."""
     view = writeupview.render(doc, record, file_url=file_url, ref_text=ref_text, number=number, scores=scores,
-                            claim_url=claim_url)
+                            claim_url=claim_url, cited=cited)
     blocks = dict(parts.get("blocks") or {})
     titles = {sid: (title, c) for sid, title, c in parts.get("sections") or []}
     summary = _summary(doc)
@@ -390,21 +394,22 @@ def _writeup_body(doc, parts, record, more, *, file_url=None, ref_text=None, sco
 
 
 def preview_main(doc, *, base_url, bar, statement, scores=None, title="Confirm a submission", view="write-up",
-                 writeup_href="?", record_href="?view=record", file_url=None):
+                 writeup_href="?", record_href="?view=record", file_url=None, cited=None):
     """The consent page (design §4.2): the claimset's page as it will be published, from the same parts as a published
     one, marked as a preview. As on a published entry, it opens on the write-up (`view` "write-up": the claims in
     reading order, each with its proof or evidence, §7.4) and its switch leads to the record (`view` "record": every
     object by kind, with the Score), each at its own address on the consent page (`writeup_href`, `record_href`). `bar`
     is HTML: the Confirm button, or what has to come first, kept at the top while the guarantor reads; `statement` is
     HTML: what confirming means. A preview has no identifier, version, citation or files of its own yet: it shows
-    none, and links to no claim page. `file_url`: where its figures are shown from (previews.file_url)."""
+    none, and links to no claim page. `file_url`: where its figures are shown from (previews.file_url). `cited`: what
+    the site knows of the entries it cites claims and definitions from (`render`)."""
     d = json.loads(json.dumps(doc))
     # the renderer names claims by the entry's identifier; a preview has none yet, so it takes one that links nowhere
     # (in a file of v0.46 or earlier, the identifier is `paper.id`; from v0.47, `entry.id`)
     holder = d["paper"] if isinstance(d.get("paper"), dict) else d.setdefault("entry", {})
     if isinstance(holder, dict):
         holder.setdefault("id", PREVIEW_ID)
-    parts = render(d, file_url, None, scores, ())
+    parts = render(d, file_url, None, scores, (), cited=cited)
     unclaimed, n_unclaimed = not_claimed(d)
     more = (('<li><a href="#score">Score</a></li>' if scores else "")
             + (f'<li><a href="#not-claimed">Not claimed</a> <span class="count">{n_unclaimed}</span></li>'
@@ -426,7 +431,8 @@ def preview_main(doc, *, base_url, bar, statement, scores=None, title="Confirm a
                 f'{header}</div><div class="entry-rail">{panel}{nav}</div>'
                 f'<article class="cs-body">{body}{score_html.section(scores)}{unclaimed}</article></div>')
     else:
-        opening, nav, body, pv = _writeup_body(d, parts, record_href, more, scores=scores, file_url=file_url)
+        opening, nav, body, pv = _writeup_body(d, parts, record_href, more, scores=scores, file_url=file_url,
+                                               cited=cited)
         main = (f'{bar_html}<div class="cs-page entry preview" data-view="write-up"><div class="cs-header entry-header">'
                 f'{header}<div class="pv-opening">{opening}</div></div>'
                 f'<div class="entry-rail">{panel}{nav}</div>'
@@ -452,7 +458,8 @@ PREVIEW_ID = "entrylib:0000.000000"
 PAGE_SECTIONS = {"summary": "Summary", "highlights": "Highlights", "brief": "Highlights", "context": "Context",
                  "definitions": "Definitions", "assumptions": "Assumptions", "principal": "Principal claims",
                  "supporting": "Supporting claims", "evidence": "Evidence", "limitations": "Limitations",
-                 "questions": "Open questions", "references": "References", "artefacts": "Artefacts"}
+                 "questions": "Open questions", "cited-claims": "Cited claims", "cited-definitions": "Cited definitions",
+                 "references": "References", "artefacts": "Artefacts"}
 
 
 def _retitle(block, old, new):
