@@ -178,17 +178,18 @@ def _real_format():
 
 @unittest.skipUnless(_real_format(), "claimset >= 0.48 is not installed")
 class TestRealFormat(unittest.TestCase):
-    """A v0.48 example of the claimset package, drawn with `claimset.pages.FORMAT` as the portal draws a stored file."""
+    """An example of the claimset package (v0.48 or later), drawn with `claimset.pages.FORMAT` as the portal draws a stored file."""
 
     def test_the_example_shows_what_v048_derives(self):
         from importlib import resources
         FORMAT = _real_format()
         path = resources.files("claimset") / "data" / "examples" / "submission-from-lab.json"
         doc = json.loads(path.read_text(encoding="utf-8"))
-        self.assertEqual(doc["schema_version"], "0.48")
+        self.assertGreaterEqual(tuple(map(int, doc["schema_version"].split("."))), (0, 48))
         c2 = next(c for c in doc["claims"] if c["id"] == "C2")
-        self.assertNotIn("verdict", c2["test"])
-        c2["test"]["registration"] = REGISTRATION                      # registered: its evidence is preregistered
+        plan = next((g for g in doc.get("plans") or [] if g["id"] == c2.get("plan")), c2)   # v0.48: on its plan
+        self.assertNotIn("verdict", plan["test"])
+        plan["test"]["registration"] = REGISTRATION                    # registered: its evidence is preregistered
         doc["study"]["published_as"] = {"id": "10.1234/paper", "id_type": "doi"}
         doc["study"]["corrections"] = [dict(CORRECTION)]
         doc["entry"] = dict(ENTRY)
