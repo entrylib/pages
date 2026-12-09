@@ -879,17 +879,19 @@ form.inline { display: inline; margin-left: 8px; }
 .pv-how { margin-left: auto; font-size: 13px; letter-spacing: .04em; color: var(--muted); border: 1px solid var(--rule); border-radius: 3px; padding: 0 7px; white-space: nowrap; }
 .pv-tags { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .pv-tags .pv-how, .pv-term .pv-how { margin-left: 0; }
-.pv-key { color: var(--ink); border-color: var(--ink); }
 /* A claim's level-1 tag (design §7.4, *Tags*): a heading's first tag, filled blue (grey when unstated); amber marks a disputed level 2 */
 :root { --plan-plan: #1f4f8a; --plan-plan-bg: #e9f0fa; --plan-plan-rule: #8fb0de;
+        --key: #1e6b3a; --key-bg: #e7f3ec; --key-rule: #8cc4a2;
         --attn: #8a5a00; --attn-bg: #fdf3df; --attn-rule: #ddb466;
         --plan-none: #555555; --plan-none-bg: #f1f1f1; --plan-none-rule: #bbbbbb; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) { --plan-plan: #9dbdf0; --plan-plan-bg: #172235; --plan-plan-rule: #34548a;
+    --key: #7fcf9b; --key-bg: #18271e; --key-rule: #2f6b45;
     --attn: #f0c477; --attn-bg: #2b2214; --attn-rule: #7a5a1e;
     --plan-none: #b5b3ad; --plan-none-bg: #26282c; --plan-none-rule: #4a4c51; }
 }
 :root[data-theme="dark"] { --plan-plan: #9dbdf0; --plan-plan-bg: #172235; --plan-plan-rule: #34548a;
+  --key: #7fcf9b; --key-bg: #18271e; --key-rule: #2f6b45;
   --attn: #f0c477; --attn-bg: #2b2214; --attn-rule: #7a5a1e;
   --plan-none: #b5b3ad; --plan-none-bg: #26282c; --plan-none-rule: #4a4c51; }
 .pv-plan-plan, a.pv-tag.pv-plan-plan { color: var(--plan-plan); background: var(--plan-plan-bg); border-color: var(--plan-plan-rule); }
@@ -898,11 +900,13 @@ form.inline { display: inline; margin-left: 8px; }
 .pv-plan-dev, a.pv-tag.pv-plan-dev { border-style: dashed; border-color: var(--plan-plan); }
 /* Level 2 is grey; disputed alone is amber, the one state a reader must stop at (design §7.4, *Tags*). */
 a.pv-tag.pv-attn { color: var(--attn); background: var(--attn-bg); border-color: var(--attn-rule); }
+/* Key, a claim or a term its authors highlighted: green, filled (design §7.4, *Tags*). */
+.pv-key, a.pv-tag.pv-key { color: var(--key); background: var(--key-bg); border-color: var(--key-rule); }
 .pv-plan a { color: inherit; text-decoration: none; }
 /* A claim's tags are links: each opens a small panel (design §7.4, *Tags*), its text, one line on the claim and a link
    to the record; on a phone too, a panel, not the whole screen */
 a.pv-tag { text-decoration: none; }
-a.pv-tag:not(.pv-plan) { color: var(--muted); }
+a.pv-tag:not(.pv-plan):not(.pv-attn):not(.pv-key) { color: var(--muted); }   /* level 2, grey */
 a.pv-tag:hover, a.pv-tag:focus-visible { text-decoration: underline; }
 dialog.popup.tag { width: min(92vw, 460px); }
 dialog.tag .popup-body { padding: 18px 60px 16px 22px; }

@@ -1304,6 +1304,22 @@ def claim_tags(doc, cid, record="", uid="", also=None):
     return tags(P, c, record, uid, also) if isinstance(c, dict) else ""
 
 
+#: The mark of a claim or a term its authors chose as one of the claimset's highlights (spec §3.1, `highlights`), one
+#: word for both, green (design §7.4, *Tags*); its panel's title and text say which.
+KEY = "key"
+KEY_TEXTS = {"claim": ("Key claim", "One of the findings the authors chose to highlight: what they would want a reader "
+                                    "to see first."),
+             "term": ("Key term", "One of the terms the authors chose to highlight: a term this study introduces that "
+                                  "a reader needs.")}
+
+
+def key_tag(kind, at, href=None, uid=""):
+    """*Key* beside a highlighted claim or term (`kind`, "claim" or "term"; `at`, its ID): a link that opens its panel
+    (page.js, data-help), and without the script leads to `href`, by default the claim or the term itself."""
+    title, text = KEY_TEXTS[kind]
+    return _tag(KEY, "pv-how pv-tag pv-key", text, title, "", href or f"#{at}", None, f"tag-{uid}{at}-key")
+
+
 def tag_span(key):
     """A level-1 tag as a word alone, without its panel (the Support card's rows, which are links themselves)."""
     word, colour, text, _ = TAGS[key]

@@ -45,7 +45,8 @@ class TestTags(unittest.TestCase):
         return re.search(r'<span class="pv-tags">(.*?)</span></h3>', head, re.S).group(1)
 
     def words(self, tags):
-        return re.findall(r'<a class="pv-how pv-tag[^"]*"[^>]*>([^<]+)</a>', tags)
+        """The words of the two levels (the panels numbered 1 and 2), without key claim and the kind of support."""
+        return re.findall(r'<a class="pv-how pv-tag[^"]*" href="[^"]*" data-help="tag-[^"]*-[12]"[^>]*>([^<]+)</a>', tags)
 
     def panel(self, tags, n):
         return re.search(r'<template id="tag-[wr]-C2-%d">(.*?)</template>' % n, tags, re.S).group(1)
@@ -159,6 +160,28 @@ class TestTags(unittest.TestCase):
         self.assertIn('<a href="/p/x/record#L9">What changed →</a> · '
                       '<a href="/read?view=claims&amp;planning=test">Claims like this →</a>', html)
         self.assertNotIn("Claims like this", html.split('id="tag-ex-C2-2"')[1])   # in level 1's panel alone
+
+    def test_key_opens_its_panel_and_the_kind_of_support_is_not_shown(self):
+        doc = doc_with(planning="confirmatory", hypothesis={"outcome": "supported"},
+                       support=[{"kind": "simulation", "evidence": "E1"}])
+        self.assertIn("C2", doc["paper"]["highlights"])        # the example's highlights
+        tags = self.tags(doc)
+        self.assertIn('<a class="pv-how pv-tag pv-key" href="#C2" data-help="tag-w-C2-key" data-help-class="tag" '
+                      'data-title="Key claim"', tags)
+        self.assertIn(">key</a>", tags)
+        self.assertIn("<h2>Key claim</h2><p>One of the findings the authors chose to highlight", tags)
+        self.assertNotIn("simulation", tags)
+        self.assertEqual(re.findall(r'>([^<>]+)</a>(?=<template)', tags), ["confirmatory", "supported", "key"])
+
+    def test_a_key_term_opens_its_panel(self):
+        html = entrylib_pages.preview_html(doc_with(), fmt=self.fmt, view="write-up")
+        self.assertIn('<a class="pv-how pv-tag pv-key" href="#D2" data-help="tag-w-D2-key"', html)   # D2 highlighted
+        self.assertIn("<h2>Key term</h2><p>One of the terms the authors chose to highlight", html)
+
+    def test_a_claim_not_highlighted_has_no_key(self):
+        doc = doc_with(planning="exploratory")
+        doc["paper"]["highlights"] = ["D2"]
+        self.assertNotIn("pv-key", self.tags(doc))
 
     def test_no_word_on_both_levels(self):
         first = {w for w, *_ in pageview.TAGS.values()}
