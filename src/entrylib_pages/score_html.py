@@ -137,30 +137,40 @@ def score_block(score, band, popup):
             f'<p class="small caption">{CAPTION}</p>')
 
 
+#: The Support card's rows (design §7.4, *Tags*): one per level-1 tag, a test and a measurement together (both read
+#: *Confirmatory*), and what each row's pop-up calls its claims.
+PLAN_ROWS = (("confirmatory", ("test", "measurement"), "Confirmatory claims"),
+             ("deviations", ("deviations",), "Confirmatory claims, with deviations"),
+             ("exploratory", ("exploratory",), "Exploratory claims"),
+             ("proof", ("proof",), "Claims resting on a proof"),
+             ("argument", ("argument",), "Claims resting on an argument"),
+             ("unstated", ("unstated",), "Claims that do not say"))
+
+
 def plan_rows(claims):
-    """The Support card's claims by plan (design §7.4, *Plan tags*): under a rule, one row per plan, its tag and how
-    many claims have it; a row opens a pop-up (page.js, data-popup) with the tag's meaning and those claims."""
+    """The Support card's claims by what they rest on (design §7.4, *Tags*): under a rule, one row per level-1 tag,
+    the tag and how many claims have it; a row opens a pop-up (page.js, data-popup) with the tag's text and those
+    claims."""
     from . import page as pageview
-    groups = {}
-    for c in claims or []:
-        if isinstance(c, dict) and isinstance(c.get("id"), str):
-            groups.setdefault(pageview.plan_of(c), []).append(c)
-    if not groups:
-        return ""
-    keys = [k for k in pageview.PLAN_ORDER if groups.get(k)]
+    tagged = [(c, pageview.tag_of(c)) for c in claims or [] if isinstance(c, dict) and isinstance(c.get("id"), str)]
     rows, pops = [], []
-    for k in keys:
-        word, _, tip = pageview.PLANS[k]
-        pid = "plans-" + (k.replace("_", "-") if k else "unstated")
-        n = len(groups[k])
-        rows.append(f'<li title="{esc(tip)}"><a class="plan-row" href="#{pid}" data-popup="{pid}">'
-                    f'{pageview.plan_tag({"planning": k})}<span class="plan-n">{n}</span></a></li>')
+    for row, keys, what in PLAN_ROWS:
+        cs = [c for c, k in tagged if k in keys]
+        if not cs:
+            continue
+        shown = [k for k in keys if any(t == k for _, t in tagged)]
+        texts = [pageview.TAGS[k][2] for k in shown]
+        pid = "plans-" + row
+        n = len(cs)
+        rows.append(f'<li title="{esc(" ".join(texts))}"><a class="plan-row" href="#{pid}" data-popup="{pid}">'
+                    f'{pageview.tag_span(shown[0])}<span class="plan-n">{n}</span></a></li>')
         items = "".join(f'<li><a href="#{esc(c["id"])}">{esc(c["id"])}</a> '
-                        f'{text.html(c["name"]) if isinstance(c.get("name"), str) else ""}</li>' for c in groups[k])
-        what = f"{word.rstrip('*')} claims{', with deviations' if k == 'confirmatory_with_deviations' else ''}"
-        pops.append(f'<div id="{pid}" data-name="{esc(what)} · {n}"><p>{esc(tip)}</p>'
+                        f'{text.html(c["name"]) if isinstance(c.get("name"), str) else ""}</li>' for c in cs)
+        pops.append(f'<div id="{pid}" data-name="{esc(what)} · {n}">{"".join(f"<p>{esc(t)}</p>" for t in texts)}'
                     f'<ul class="plan-claims">{items}</ul></div>')
-    return (f'<ul class="plan-list" aria-label="Claims by plan">{"".join(rows)}</ul>'
+    if not rows:
+        return ""
+    return (f'<ul class="plan-list" aria-label="Claims by what they rest on">{"".join(rows)}</ul>'
             f'<div class="cs-popup-only" hidden>{"".join(pops)}</div>')
 
 

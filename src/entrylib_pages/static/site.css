@@ -880,26 +880,39 @@ form.inline { display: inline; margin-left: 8px; }
 .pv-tags { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .pv-tags .pv-how, .pv-term .pv-how { margin-left: 0; }
 .pv-key { color: var(--ink); border-color: var(--ink); }
-/* A claim's plan (design §7.4, *Plan tags*): a heading's first tag, in the tags' one style, filled by its colour */
-:root { --plan-conf: #1b6b3a; --plan-conf-bg: #e8f5ec; --plan-conf-rule: #7cbf94;
-        --plan-plan: #1f4f8a; --plan-plan-bg: #e9f0fa; --plan-plan-rule: #8fb0de;
-        --plan-expl: #8a5a00; --plan-expl-bg: #fdf3df; --plan-expl-rule: #ddb466;
+/* A claim's level-1 tag (design §7.4, *Tags*): a heading's first tag, filled blue (grey when unstated); amber marks a disputed level 2 */
+:root { --plan-plan: #1f4f8a; --plan-plan-bg: #e9f0fa; --plan-plan-rule: #8fb0de;
+        --attn: #8a5a00; --attn-bg: #fdf3df; --attn-rule: #ddb466;
         --plan-none: #555555; --plan-none-bg: #f1f1f1; --plan-none-rule: #bbbbbb; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --plan-conf: #8fd6a7; --plan-conf-bg: #16261c; --plan-conf-rule: #2f6b45;
-    --plan-plan: #9dbdf0; --plan-plan-bg: #172235; --plan-plan-rule: #34548a;
-    --plan-expl: #f0c477; --plan-expl-bg: #2b2214; --plan-expl-rule: #7a5a1e;
+  :root:not([data-theme="light"]) { --plan-plan: #9dbdf0; --plan-plan-bg: #172235; --plan-plan-rule: #34548a;
+    --attn: #f0c477; --attn-bg: #2b2214; --attn-rule: #7a5a1e;
     --plan-none: #b5b3ad; --plan-none-bg: #26282c; --plan-none-rule: #4a4c51; }
 }
-:root[data-theme="dark"] { --plan-conf: #8fd6a7; --plan-conf-bg: #16261c; --plan-conf-rule: #2f6b45;
-  --plan-plan: #9dbdf0; --plan-plan-bg: #172235; --plan-plan-rule: #34548a;
-  --plan-expl: #f0c477; --plan-expl-bg: #2b2214; --plan-expl-rule: #7a5a1e;
+:root[data-theme="dark"] { --plan-plan: #9dbdf0; --plan-plan-bg: #172235; --plan-plan-rule: #34548a;
+  --attn: #f0c477; --attn-bg: #2b2214; --attn-rule: #7a5a1e;
   --plan-none: #b5b3ad; --plan-none-bg: #26282c; --plan-none-rule: #4a4c51; }
-.pv-plan-conf { color: var(--plan-conf); background: var(--plan-conf-bg); border-color: var(--plan-conf-rule); }
-.pv-plan-plan { color: var(--plan-plan); background: var(--plan-plan-bg); border-color: var(--plan-plan-rule); }
-.pv-plan-expl { color: var(--plan-expl); background: var(--plan-expl-bg); border-color: var(--plan-expl-rule); }
-.pv-plan-none { color: var(--plan-none); background: var(--plan-none-bg); border-color: var(--plan-none-rule); }
+.pv-plan-plan, a.pv-tag.pv-plan-plan { color: var(--plan-plan); background: var(--plan-plan-bg); border-color: var(--plan-plan-rule); }
+.pv-plan-none, a.pv-tag.pv-plan-none { color: var(--plan-none); background: var(--plan-none-bg); border-color: var(--plan-none-rule); }
+/* A plan the study departed from (confirmatory*): the same blue, its frame dashed (design §7.4, *Tags*). */
+.pv-plan-dev, a.pv-tag.pv-plan-dev { border-style: dashed; border-color: var(--plan-plan); }
+/* Level 2 is grey; disputed alone is amber, the one state a reader must stop at (design §7.4, *Tags*). */
+a.pv-tag.pv-attn { color: var(--attn); background: var(--attn-bg); border-color: var(--attn-rule); }
 .pv-plan a { color: inherit; text-decoration: none; }
+/* A claim's tags are links: each opens a small panel (design §7.4, *Tags*), its text, one line on the claim and a link
+   to the record; on a phone too, a panel, not the whole screen */
+a.pv-tag { text-decoration: none; }
+a.pv-tag:not(.pv-plan) { color: var(--muted); }
+a.pv-tag:hover, a.pv-tag:focus-visible { text-decoration: underline; }
+dialog.popup.tag { width: min(92vw, 460px); }
+dialog.tag .popup-body { padding: 18px 60px 16px 22px; }
+dialog.tag .popup-body h2 { font-size: 18px; margin: 0 0 8px; }
+dialog.tag .popup-body p { margin: 0 0 8px; }
+@media (max-width: 640px) {
+  dialog.popup.tag { inset: auto 0 0; margin: 0 auto 16px; width: calc(100% - 32px); height: auto; max-height: 80dvh;
+    border-radius: 6px; }
+  dialog.tag .popup-body { height: auto; padding: 16px 56px 12px 16px; }
+}
 .cs-claim-meta .pv-plan { margin-left: 0; vertical-align: 1px; }
 /* the Support card's claims by plan: under a rule, the tag at the left, the count at the right, a row opens a pop-up */
 .plan-list { list-style: none; margin: 12px 0 0; padding: 10px 0 0; border-top: 1px solid var(--rule); }

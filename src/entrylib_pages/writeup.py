@@ -84,6 +84,17 @@ def _day(ts):
 KEY_CLAIM, KEY_TERM = "key claim", "key term"
 
 
+def cites(cited, shown):
+    """Whether a support entry that names the observation `cited` cites a figure that `shows` the observation `shown`
+    (design §7.4, *Figures*): the figure lists the same reference (a result, a row, a table, the evidence object, a
+    data file); or the entry names a whole table, or a data file, and the figure lists rows of it."""
+    if shown == cited:
+        return True
+    if cited.count(".") == 1:                                    # a table (a result has no rows: never matches)
+        return shown.startswith(cited + ".")
+    return "." not in cited and shown.startswith(cited + "#")   # a data file, by its rows (A8#row=3-5)
+
+
 class _View:
     def __init__(self, doc, record, P, scores, claim_url=None):
         # `doc` as P reads it: with the values a file of v0.48 or later writes once (format.derived)
@@ -239,6 +250,39 @@ class _View:
             figs = [a for a in figs if wanted & set(_strs(a.get("shows")))]
         return figs
 
+    def cited_figures(self, e, sp):
+        """The figures of an evidence object that a support entry cites (design §7.4, *Figures*): those it names in
+        `artefacts`, in that order; when it names none, the figures whose `shows` lists what its `results` name (cites),
+        or, without `results` (it cites the whole evidence), those whose `shows` names the evidence or its
+        observations, in file order. A `diagram` is never support. Never a figure it does not cite: no other figure of
+        the evidence stands in for one."""
+        every = [a for a in self.figures(e) if a.get("function") != "diagram"]
+        named = [a for a in (self.P.by_id.get(x) for x in dict.fromkeys(_strs(sp.get("artefacts")))) if a in every]
+        if named:
+            return named
+        cited = _strs(sp.get("results"))
+        order = {id(a): i for i, a in enumerate(self.P.artefacts)}
+        if cited:
+            hit = [a for a in every if any(cites(x, s) for s in _strs(a.get("shows")) for x in cited)]
+        else:                       # the whole evidence: each figure of what it records (claimset warning 70)
+            eid = e["id"]
+            hit = [a for a in every if any(s == eid or s.startswith(eid + ".") for s in _strs(a.get("shows")))]
+        return sorted(hit, key=lambda a: order.get(id(a), len(order)))
+
+    def figure_strip(self, shown, every, gid, href):
+        """At most SHOWN_FIGURES figures, each opening the set `every` in the viewer; the rest behind "View all"."""
+        if not shown:
+            return ""
+        self.gallery(gid, every)
+        shown = shown[:SHOWN_FIGURES]
+        many = " cs-figures-many" if len(shown) > 1 else ""
+        out = (f'<div class="cs-figures{many}">'
+               + "".join(self.figure(a, gid, every.index(a)) for a in shown) + "</div>")
+        if len(every) > len(shown):
+            out += (f'<p class="pv-more"><a href="{esc(href)}" data-gallery="{esc(gid)}" '
+                    f'data-i="0">View all {len(every)} figures</a></p>')
+        return out
+
     def caption(self, a):
         return (f'<span class="cs-id">{esc(a["id"])}</span> '
                 f'{self.text(a.get("description") or a.get("uri") or a["id"])}')
@@ -306,22 +350,13 @@ class _View:
                 f'<ol class="pv-steps">{"".join(items)}</ol>{end}</details>')
 
     def evidence_block(self, c, sp, e):
-        """The observations a support entry cites, with the figures it names ("supported by Figure 15"), or else those
-        that show the observations; the whole of the evidence is on the record page."""
+        """The observations a support entry cites, with the figures it cites (cited_figures: those it names, "supported
+        by Figure 15", or else those that show the observations); the whole of the evidence is on the record page."""
         P, eid, out = self.P, e["id"], []
         cited = _strs(sp.get("results"))
-        every = self.figures(e)
-        named = [a for a in (P.by_id.get(x) for x in _strs(sp.get("artefacts"))) if a in every]
-        figs = named or self.figures(e, cited) or every              # the figures the support names come first
-        if figs:
-            gid = self.gallery(f"gal-{eid}", every)
-            shown = figs[:SHOWN_FIGURES]
-            many = " cs-figures-many" if len(shown) > 1 else ""
-            out.append(f'<div class="cs-figures{many}">'
-                       + "".join(self.figure(a, gid, every.index(a)) for a in shown) + "</div>")
-            if len(every) > len(shown):
-                out.append(f'<p class="pv-more"><a href="{esc(self.record)}#{esc(eid)}" data-gallery="{esc(gid)}" '
-                           f'data-i="0">View all {len(every)} figures</a></p>')
+        strip = self.figure_strip(self.cited_figures(e, sp), self.figures(e), f"gal-{eid}", f"{self.record}#{eid}")
+        if strip:
+            out.append(strip)
         if e.get("estimate") is not None and not cited:
             out.append(f'<p>{esc(e.get("estimand", ""))} = {esc(pageview._num(e["estimate"]))} '
                        f'{esc(pageview._uncertainty(e.get("uncertainty")))} '
@@ -350,15 +385,18 @@ class _View:
         out, proof = [], self.proof(c)
         if proof is not None:
             out.append(self.proof_block(proof))
-        checked = []
+        checked, checks, figs, every = [], [], [], []
         cited = [t for t in _strs(c.get("depends_on")) if t in self.P.cited_claims]
         rests = [self.P.cited_link(t, name=True) + self.P.cited_mark(t) for t in dict.fromkeys(cited)]
         for sp in _dicts(c.get("support")):
             kind = sp.get("kind")
             e = self.evidence.get(sp.get("evidence")) if isinstance(sp.get("evidence"), str) else None
             if e is not None and e is not proof:
-                if proof is not None:                       # beside a proof, other evidence is a check of it
+                if proof is not None:                       # beside a proof, other evidence is a check of it,
                     checked.append(f'<a href="{esc(self.record)}#{esc(e["id"])}">{esc(e["id"])}</a>')
+                    checks.append(e["id"])
+                    figs += [a for a in self.cited_figures(e, sp) if a not in figs]   # with the figures it cites
+                    every += [a for a in self.figures(e) if a not in every]
                 else:
                     out.append(self.evidence_block(c, sp, e))
             elif kind == "cited":
@@ -373,6 +411,8 @@ class _View:
                 if w is not None:
                     out.append(f'<details class="pv-proof"><summary><span class="pv-proof-word">Argument</span>'
                                f'</summary><p>{self.text(w.get("text", ""))}</p></details>')
+        if figs:                                    # after the proof, before the line that names the checks
+            out.append(self.figure_strip(figs, every, f"gal-{c['id']}-checks", f"{self.record}#{checks[0]}"))
         if checked:
             out.append(f'<p class="pv-more">Its formulae were also checked on numbers: {", ".join(checked)} in the '
                        f'record.</p>')
@@ -545,8 +585,13 @@ class _View:
         kinds = {sp.get("kind") for sp in _dicts(c.get("support"))}
         how = next((word for kind, word in SUPPORT_WORDS if kind in kinds), "")
         name = self.name(cid)
-        # the plan first, then key claim and the kind of support, all in one style (design §7.4, *Plan tags*)
-        tags = [pageview.plan_tag(c, f"{self.record}#{cid}")]
+        # the claim's two tags first (what it rests on, how its scrutiny came out), then key claim and the kind of
+        # support, all in one style (design §7.4, *Tags*); the kind is left out where the first tag already says it
+        # (*Proof*, *Argument*)
+        first = pageview.tag_of(c)
+        if (first, how) in (("proof", "proved"), ("argument", "argued")):
+            how = ""
+        tags = [pageview.tags(self.P, c, self.record, uid="w-")] if first else []
         tags += [f'<span class="pv-how pv-key">{KEY_CLAIM}</span>'] if cid in self.key else []
         tags += [f'<span class="pv-how">{esc(how)}</span>'] if how else []
         # one line: "Claim C1." (a link to the claim's own page, where it has one) and the name, the tags at the
