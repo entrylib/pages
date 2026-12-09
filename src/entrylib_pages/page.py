@@ -1274,7 +1274,7 @@ def tags(P, c, record="", uid="", also=None):
     cid = _s(c.get("id"))
     word, colour, text, label = TAGS[key]
     href = _tag_target(P, c, key, record)
-    out = _tag(word, f"pv-how pv-tag pv-plan pv-plan-{colour}", text, TAG_TITLES.get(key, word[:1].upper() + word[1:]),
+    out = _tag(word, f"pv-how pv-tag pv-plan pv-plan-{colour}" + (" pv-plan-dev" if key == "deviations" else ""), text, TAG_TITLES.get(key, word[:1].upper() + word[1:]),
                tag_fact(P, c, key), href if label else f"{record}#{cid}", label, f"tag-{uid}{cid}-1", also)
     second = scrutiny_of(c)
     if second:
@@ -1305,7 +1305,8 @@ def claim_tags(doc, cid, record="", uid="", also=None):
 def tag_span(key):
     """A level-1 tag as a word alone, without its panel (the Support card's rows, which are links themselves)."""
     word, colour, text, _ = TAGS[key]
-    return f'<span class="pv-how pv-plan pv-plan-{colour}" title="{esc(text)}">{esc(word)}</span>'
+    dev = " pv-plan-dev" if key == "deviations" else ""
+    return f'<span class="pv-how pv-plan pv-plan-{colour}{dev}" title="{esc(text)}">{esc(word)}</span>'
 
 
 #: A claim's `planning` as a tag's word, colour and text, kept for callers of 0.10 (the portal's home page): use

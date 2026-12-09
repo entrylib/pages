@@ -219,11 +219,11 @@ class TestPreview(unittest.TestCase):
         writeup = entrylib_pages.preview_html(doc, fmt=self.fmt)
         head = re.search(r'<article class="pv-claim" id="C2"><h3>.*?</h3>', writeup, re.S).group(0)
         tags = re.search(r'<span class="pv-tags">(.*?)</span></h3>', head, re.S).group(1)
-        self.assertTrue(tags.startswith('<a class="pv-how pv-tag pv-plan pv-plan-conf" href="?view=record#C2"'))
+        self.assertTrue(tags.startswith('<a class="pv-how pv-tag pv-plan pv-plan-conf pv-plan-dev" href="?view=record#C2"'))
         self.assertIn(">confirmatory*</a>", tags)
         self.assertIn('data-title="Confirmatory, with deviations"', tags)
         record = entrylib_pages.preview_html(doc, fmt=self.fmt, view="record")
-        self.assertRegex(record, r'id="C2"><p class="cs-claim-meta">.*?C2.*?pv-plan-conf"')    # the record too
+        self.assertRegex(record, r'id="C2"><p class="cs-claim-meta">.*?C2.*?pv-plan-conf pv-plan-dev"')    # the record too
         by_id["C2"]["planning"] = "exploratory"
         writeup = entrylib_pages.preview_html(doc, fmt=self.fmt)
         self.assertRegex(writeup, r'id="C2"><h3>.*?pv-plan-expl"[^>]*title="This claim rests on what[^"]+">'

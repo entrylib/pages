@@ -76,6 +76,8 @@ class TestTags(unittest.TestCase):
         tags = self.tags(doc_with(planning="confirmatory_with_deviations", limitations=["L9", "L10"],
                                   hypothesis={"outcome": "inconclusive"}))
         self.assertEqual(self.words(tags), ["confirmatory*", "inconclusive"])
+        self.assertIn('class="pv-how pv-tag pv-plan pv-plan-conf pv-plan-dev"', tags)   # the plan's green, dashed
+        self.assertNotIn("pv-plan-dev", self.tags(doc_with(planning="confirmatory", hypothesis={"outcome": "supported"})))
         first = self.panel(tags, 1)
         self.assertIn("<h2>Confirmatory, with deviations</h2>", first)
         self.assertIn("<p>2 deviations from the plan.</p>", first)

@@ -899,6 +899,8 @@ form.inline { display: inline; margin-left: 8px; }
 .pv-plan-plan, a.pv-tag.pv-plan-plan { color: var(--plan-plan); background: var(--plan-plan-bg); border-color: var(--plan-plan-rule); }
 .pv-plan-expl, a.pv-tag.pv-plan-expl { color: var(--plan-expl); background: var(--plan-expl-bg); border-color: var(--plan-expl-rule); }
 .pv-plan-none, a.pv-tag.pv-plan-none { color: var(--plan-none); background: var(--plan-none-bg); border-color: var(--plan-none-rule); }
+/* A plan the study departed from (confirmatory*): the plan's green, its frame dashed (design §7.4, *Tags*). */
+.pv-plan-dev, a.pv-tag.pv-plan-dev { border-style: dashed; border-color: var(--plan-conf); }
 .pv-plan a { color: inherit; text-decoration: none; }
 /* A claim's tags are links: each opens a small panel (design §7.4, *Tags*), its text, one line on the claim and a link
    to the record; on a phone too, a panel, not the whole screen */
