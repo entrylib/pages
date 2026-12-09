@@ -73,11 +73,17 @@ class TestCitedFigures(unittest.TestCase):
         self.assertEqual(self.shown(block), ["a40", "a44"])            # in file order; not T1's figures
 
     def test_beside_a_proof_no_figure_it_does_not_cite(self):
-        for sp in ({"kind": "empirical_quant", "evidence": "E8"},                       # the evidence, no results
-                   {"kind": "empirical_quant", "evidence": "E8", "results": ["E8.R9"]}):  # nothing any figure shows
-            block = self.block(doc_with([{"kind": "formal_proof", "evidence": "E9"}, sp]), "C9")
-            self.assertEqual(self.shown(block), [])
-            self.assertIn("Its formulae were also checked on numbers", block)
+        block = self.block(doc_with([{"kind": "formal_proof", "evidence": "E9"},
+                                     {"kind": "empirical_quant", "evidence": "E8", "results": ["E8.R9"]}]), "C9")
+        self.assertEqual(self.shown(block), [])                         # nothing it cites is in a figure
+        self.assertIn("Its formulae were also checked on numbers", block)
+
+    def test_the_whole_evidence_cites_its_figures(self):
+        """A support entry without results cites the whole evidence, and so each figure of what it records, as the
+        validator counts a figure cited (claimset warning 70)."""
+        doc = doc_with([{"kind": "formal_proof", "evidence": "E9"}, {"kind": "empirical_quant", "evidence": "E8"}])
+        doc["artefacts"].append(figure("A46", ["E1"]))                  # a figure of another evidence object
+        self.assertEqual(self.shown(self.block(doc, "C9")), ["a40", "a41", "a42", "a43"])
 
     def test_an_empirical_claim_shows_no_figure_it_does_not_cite(self):
         block = self.block(doc_with([{"kind": "empirical_quant", "evidence": "E8", "results": ["E8.T1.r99"]}]), "C9")

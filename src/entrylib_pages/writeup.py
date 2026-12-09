@@ -252,16 +252,21 @@ class _View:
 
     def cited_figures(self, e, sp):
         """The figures of an evidence object that a support entry cites (design §7.4, *Figures*): those it names in
-        `artefacts`, in that order; when it names none, the figures whose `shows` lists what its `results` name, in
-        file order (cites). A `diagram` is never support. Never a figure it does not cite: no other figure of the
-        evidence stands in for one."""
+        `artefacts`, in that order; when it names none, the figures whose `shows` lists what its `results` name (cites),
+        or, without `results` (it cites the whole evidence), those whose `shows` names the evidence or its
+        observations, in file order. A `diagram` is never support. Never a figure it does not cite: no other figure of
+        the evidence stands in for one."""
         every = [a for a in self.figures(e) if a.get("function") != "diagram"]
         named = [a for a in (self.P.by_id.get(x) for x in dict.fromkeys(_strs(sp.get("artefacts")))) if a in every]
         if named:
             return named
-        cited = _strs(sp.get("results")) or [e["id"]]          # without results, the support cites the whole evidence
+        cited = _strs(sp.get("results"))
         order = {id(a): i for i, a in enumerate(self.P.artefacts)}
-        hit = [a for a in every if any(cites(x, s) for s in _strs(a.get("shows")) for x in cited)]
+        if cited:
+            hit = [a for a in every if any(cites(x, s) for s in _strs(a.get("shows")) for x in cited)]
+        else:                       # the whole evidence: each figure of what it records (claimset warning 70)
+            eid = e["id"]
+            hit = [a for a in every if any(s == eid or s.startswith(eid + ".") for s in _strs(a.get("shows")))]
         return sorted(hit, key=lambda a: order.get(id(a), len(order)))
 
     def figure_strip(self, shown, every, gid, href):
