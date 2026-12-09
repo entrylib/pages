@@ -1089,22 +1089,229 @@ def _date(x):
     return f"{int(m.group(3))} {MONTHS[int(m.group(2)) - 1]} {m.group(1)}"
 
 
-#: A claim's plan (claimset `planning`) as a tag: its word, its colour (a CSS class) and what it means (design §7.4,
-#: *Plan tags*). A file that gives no plan is *Unstated*.
-PLANS = {
-    "confirmatory": ("Confirmatory", "conf",
-                     "Confirmatory: tested by a decision rule fixed in a plan before the data were seen."),
-    "confirmatory_with_deviations": ("Confirmatory*", "conf",
-                                     "Confirmatory, with deviations: tested as planned, with deviations from the plan "
-                                     "that the claim's record lists."),
-    "planned_estimate": ("Planned", "plan",
-                         "Planned: a quantity whose estimation a plan fixed before the data were seen; reported, "
-                         "not tested."),
+#: The tags of a claim (design §7.4, *Tags*). Level 1 says what the claim rests on, and is always shown; level 2 says
+#: how its scrutiny came out, and is shown only where there was some. No word is used on both levels. Each level-1 tag:
+#: its word, its colour (a CSS class), its text (shown on hover and in its panel) and the label of the panel's link to
+#: the claim's place in the record (None: no link).
+TAGS = {
+    "test": ("Confirmatory", "conf",
+             "This claim rests on a test the researchers set before seeing the results: they wrote down what they "
+             "expected, and what would count as passing or failing.", "How it was planned"),
+    "measurement": ("Confirmatory", "conf",
+                    "This claim rests on a measurement the researchers planned before seeing the results: they "
+                    "decided what to measure and how. A measurement has no pass or fail.", "How it was planned"),
+    "deviations": ("Confirmatory*", "conf",
+                   "This claim rests on a test or measurement the researchers planned before seeing the results, but "
+                   "the study departed from that plan.", "What changed"),
     "exploratory": ("Exploratory", "expl",
-                    "Exploratory: a pattern read from the data after the run; it suggests a hypothesis, it does not "
-                    "test one."),
-    None: ("Unstated", "none", "Unstated: the file does not say whether this claim was planned."),
+                    "This claim rests on what the researchers found while exploring their data, without a plan made "
+                    "beforehand. It was not tested against an expectation set in advance.", "Where it was found"),
+    "proof": ("Proof", "plan",
+              "This claim rests on a mathematical proof: a chain of logical steps from assumptions the researchers "
+              "state.", "Read the proof"),
+    "argument": ("Argument", "plan",
+                 "This claim rests on the researchers' reasoning from their evidence: an interpretation, not a "
+                 "measurement or a proof.", "Read the argument"),
+    "unstated": ("Unstated", "none",
+                 "The study does not say whether this claim rests on a plan made before seeing the results.", None),
 }
+TAG_ORDER = ("test", "measurement", "deviations", "exploratory", "proof", "argument", "unstated")
+#: A panel's title, where it says more than the tag's word.
+TAG_TITLES = {"deviations": "Confirmatory, with deviations"}
+#: Level 2: its word, its text and the label of the panel's link.
+SCRUTINY = {
+    "supported": ("Supported", "The results passed the test the researchers set in advance. This is strong support, "
+                               "not proof: a later study could still overturn it.", "How it was tested"),
+    "refuted": ("Refuted", "The results failed the test the researchers set in advance: they went against what was "
+                           "expected.", "How it was tested"),
+    "inconclusive": ("Inconclusive", "The results neither passed nor failed the test the researchers set in "
+                                     "advance.", "How it was tested"),
+    "checked": ("Checked", "A reviewer went through all of it and confirmed it.", "All checks"),
+    "unchecked": ("Unchecked", "No reviewer has confirmed all of it yet.", "All checks"),
+    "disputed": ("Disputed", "A reviewer found a problem in it that has not been resolved.", "All checks"),
+}
+OUTCOMES = {"supported": "supported", "not_supported": "refuted", "inconclusive": "inconclusive"}
+VERIFICATION = {"machine_checked": "checked", "peer_checked": "checked", "agent_checked": "checked",
+                "unchecked": "unchecked", "disputed": "disputed"}
+PLANNED = ("confirmatory", "confirmatory_with_deviations", "planned_estimate")
+#: The words after a reviewer's name: their position in the claimset (§3.11), the strongest first.
+ROLES = (("guarantor", "responsible for this entry"), ("coauthor", "coauthor"), ("supervisor", "supervisor"))
+
+
+def _assumption(c):
+    return bool(c.get("assumption_category")) or any(
+        isinstance(s, dict) and s.get("kind") == "assumption" for s in c.get("support") or [])
+
+
+def tag_of(c):
+    """A claim's level-1 tag, a key of TAGS, for a file of any version: *Proof* for a formal claim, *Argument* for an
+    interpretive one without a test or an estimate, the others from its `planning`. *Unstated* for a principal claim
+    that gives no planning; None for an assumption, or another claim that gives none."""
+    if not isinstance(c, dict) or _assumption(c):
+        return None
+    p = c.get("planning")
+    if c.get("type") == "formal":
+        return "proof"
+    if c.get("type") == "interpretive" and p not in PLANNED:
+        return "argument"
+    key = {"confirmatory": "test", "confirmatory_with_deviations": "deviations", "planned_estimate": "measurement",
+           "exploratory": "exploratory"}.get(p)
+    if key:
+        return key
+    return "unstated" if c.get("role") == "principal" else None
+
+
+def scrutiny_of(c):
+    """A claim's level-2 tag, a key of SCRUTINY, or None: a test's outcome (`hypothesis.outcome`); a proof's or an
+    argument's checks (`verification`, which a file before v0.50 does not give for an argument). None after any other
+    level-1 tag: an exploratory claim shows no outcome, even when it records one."""
+    key = tag_of(c)
+    if key in ("test", "deviations"):
+        h = c.get("hypothesis")
+        return OUTCOMES.get(h.get("outcome")) if isinstance(h, dict) else None
+    if key in ("proof", "argument"):
+        return VERIFICATION.get(c.get("verification"))
+    return None
+
+
+def _joined(names):
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
+
+def _reviewer(doc, pid):
+    """A reviewer as a reader sees them: the name, and in brackets their role (claimset §3.11)."""
+    p = next((x for x in doc.get("contributors") or [] if isinstance(x, dict) and x.get("id") == pid), None)
+    if not isinstance(p, dict):
+        return _s(pid)
+    if p.get("type") == "agent":
+        name = p.get("name") if isinstance(p.get("name"), str) and p["name"].strip() else ""
+        name = name or " and ".join(model_names(p, doc.get("models"))) or "An AI agent"
+        return f"{name.strip()} (AI)"
+    positions = p.get("positions") if isinstance(p.get("positions"), list) else []
+    role = next((w for k, w in ROLES if k in positions), "reviewer")
+    return f"{_s(p.get('name') or pid)} ({role})"
+
+
+def _formal_evidence(P, c):
+    for sp in c.get("support") or []:
+        if isinstance(sp, dict) and sp.get("kind") == "formal_proof" and isinstance(sp.get("evidence"), str):
+            e = P.by_id.get(sp["evidence"])
+            if isinstance(e, dict):
+                return e
+    return None
+
+
+def _reviewers(P, c, key):
+    """The names, with roles, of those who confirmed a claim in full (`checked`), or who dispute it, unresolved
+    (`disputed`): a person's or an agent's latest check, and the proof assistant of a machine-checked proof."""
+    names = []
+    if key == "checked" and c.get("verification") == "machine_checked":
+        checker = (_formal_evidence(P, c) or {}).get("checker")
+        if isinstance(checker, dict):
+            checker = " ".join(_s(checker.get(k)) for k in ("name", "version") if checker.get(k))
+        if isinstance(checker, str) and checker.strip():
+            names.append(f"{checker.strip()} (proof software)")
+    last = {}
+    for ch in c.get("checks") or []:
+        if isinstance(ch, dict) and isinstance(ch.get("by"), str):
+            last[ch["by"]] = ch
+    for pid, ch in last.items():
+        if key == "checked" and ch.get("outcome") == "confirmed" and ch.get("extent") == "full":
+            names.append(_reviewer(P.doc, pid))
+        elif key == "disputed" and ch.get("outcome") == "disputed" and not ch.get("resolution"):
+            names.append(_reviewer(P.doc, pid))
+    return names
+
+
+def _deviations(P, c):
+    return [x for x in c.get("limitations") or [] if isinstance(x, str)
+            and (P.by_id.get(x) or {}).get("category") == "deviation"]
+
+
+def tag_fact(P, c, key):
+    """The one line a tag's panel says about this claim (design §7.4, *Tags*), or ""."""
+    if key in ("test", "measurement") and c.get("planned_at"):
+        return f"{'Set' if key == 'test' else 'Planned'} on {_date(c['planned_at'])}."
+    if key == "deviations":
+        n = len(_deviations(P, c))
+        return f"{n} deviation{'' if n == 1 else 's'} from the plan." if n else ""
+    if key in ("checked", "disputed"):
+        names = _reviewers(P, c, key)
+        return f"{'Confirmed' if key == 'checked' else 'Disputed'} by {_joined(names)}." if names else ""
+    return ""
+
+
+def _tag_target(P, c, key, record):
+    """Where a tag's panel links to: the claim's place in the record, or the deviation or the proof it is about."""
+    at = c.get("id")
+    if key == "deviations":
+        at = next(iter(_deviations(P, c)), at)
+    elif key == "proof":
+        at = (_formal_evidence(P, c) or {}).get("id") or at
+    return f"{record}#{at}"
+
+
+def _tag(word, cls, text, title, fact, href, label, tid, also=None):
+    links = ([f'<a href="{esc(href)}">{esc(label)} →</a>'] if label else []) + (
+        [f'<a href="{esc(also[0])}">{esc(also[1])} →</a>'] if also else [])
+    panel = (f'<template id="{esc(tid)}"><h2>{esc(title)}</h2><p>{esc(text)}</p>'
+             + (f"<p>{esc(fact)}</p>" if fact else "")
+             + (f"<p>{' · '.join(links)}</p>" if links else "") + "</template>")
+    return (f'<a class="{cls}" href="{esc(href)}" data-help="{esc(tid)}" data-help-class="tag" '
+            f'data-title="{esc(title)}" title="{esc(text)}">{esc(word)}</a>{panel}')
+
+
+def tags(P, c, record="", uid="", also=None):
+    """A claim's tags (design §7.4, *Tags*), level 1 then level 2: each a link to the claim's place in the record
+    (`record`, the record page's address; "" on the record itself) that the script opens as a small panel instead
+    (page.js, data-help): the tag's text, one line about this claim, and the link. `uid` keeps the panels' IDs apart
+    where one page draws a claim twice; `also`, (address, label), a further link in level 1's panel (the portal's
+    home page: Read's claims with that tag)."""
+    key = tag_of(c)
+    if key is None:
+        return ""
+    cid = _s(c.get("id"))
+    word, colour, text, label = TAGS[key]
+    href = _tag_target(P, c, key, record)
+    out = _tag(word, f"pv-how pv-tag pv-plan pv-plan-{colour}", text, TAG_TITLES.get(key, word),
+               tag_fact(P, c, key), href if label else f"{record}#{cid}", label, f"tag-{uid}{cid}-1", also)
+    second = scrutiny_of(c)
+    if second:
+        word, text, label = SCRUTINY[second]
+        out += _tag(word, "pv-how pv-tag", text, word, tag_fact(P, c, second), f"{record}#{cid}", label,
+                    f"tag-{uid}{cid}-2")
+    return out
+
+
+class _Index:
+    """What a claim's tags read of its claimset: the file and its objects by ID."""
+
+    def __init__(self, doc):
+        self.doc = doc
+        self.by_id = {x["id"]: x for k in ("claims", "evidence", "limitations") for x in doc.get(k) or []
+                      if isinstance(x, dict) and isinstance(x.get("id"), str)}
+
+
+def claim_tags(doc, cid, record="", uid="", also=None):
+    """The tags of claim `cid` of a claimset (`tags`), for a page that draws the claim outside the write-up and the
+    record (the portal's home page). "" when the claimset has no such claim."""
+    doc = derived(doc)
+    P = _Index(doc)
+    c = P.by_id.get(cid)
+    return tags(P, c, record, uid, also) if isinstance(c, dict) else ""
+
+
+def tag_span(key):
+    """A level-1 tag as a word alone, without its panel (the Support card's rows, which are links themselves)."""
+    word, colour, text, _ = TAGS[key]
+    return f'<span class="pv-how pv-plan pv-plan-{colour}" title="{esc(text)}">{esc(word)}</span>'
+
+
+#: A claim's `planning` as a tag's word, colour and text, kept for callers of 0.10 (the portal's home page): use
+#: `tag_of` and `tags`, which also give *Proof* and *Argument* and level 2.
+PLANS = {"confirmatory": TAGS["test"][:3], "confirmatory_with_deviations": TAGS["deviations"][:3],
+         "planned_estimate": TAGS["measurement"][:3], "exploratory": TAGS["exploratory"][:3],
+         None: TAGS["unstated"][:3]}
 PLAN_ORDER = ("confirmatory", "confirmatory_with_deviations", "planned_estimate", "exploratory", None)
 
 
@@ -1115,18 +1322,12 @@ def plan_of(c):
 
 
 def plan_tag(c, deviations=None):
-    """The tag of a claim's plan, in the style of a heading's other tags (.pv-how). `deviations`: where the claim's
-    deviations are (its record), linked from the asterisk of *Confirmatory\**."""
-    key = plan_of(c)
-    word, cls, tip = PLANS[key]
-    inner = esc(word)
-    if key == "confirmatory_with_deviations" and deviations:
-        inner = f'Confirmatory<a href="{esc(deviations)}" title="The deviations from the plan">*</a>'
-    return f'<span class="pv-how pv-plan pv-plan-{cls}" title="{esc(tip)}">{inner}</span>'
+    """A claim's level-1 tag as a word alone (`tag_span`), kept for callers of 0.10. `deviations` is not used."""
+    return tag_span(tag_of(c) or "unstated")
 
 
 def _claim(P, c, principal=False):
-    head = [P.claim_id(c) + " " + plan_tag(c), esc(c.get("type"))]
+    head = [(P.claim_id(c) + " " + tags(P, c, uid="r-")).strip(), esc(c.get("type"))]
     before, after = P.mark(c, "claim")
     # The novelty once: the site's marker gives it after the meta line ("novelty: …, by the authors", with the
     # close-match check); without one (no scores), the meta line names it.

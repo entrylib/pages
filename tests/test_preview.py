@@ -212,45 +212,47 @@ class TestPreview(unittest.TestCase):
         self.assertIn('data-embedded-href="f1"', writeup)              # the pop-up opens the figure from its link
         self.assertIn(":not([data-gallery])", out)                    # "View all figures" opens them, not the record
 
-    def test_each_claim_heading_starts_its_tags_with_its_plan(self):
+    def test_each_claim_heading_starts_its_tags_with_what_it_rests_on(self):
         doc = json.loads(json.dumps(EXAMPLE))
         by_id = {c["id"]: c for c in doc["claims"]}
         by_id["C2"]["planning"] = "confirmatory_with_deviations"       # the principal claim: the write-up's article
         writeup = entrylib_pages.preview_html(doc, fmt=self.fmt)
-        first = "C2"
-        head = re.search(r'<article class="pv-claim" id="%s"><h3>.*?</h3>' % first, writeup, re.S).group(0)
+        head = re.search(r'<article class="pv-claim" id="C2"><h3>.*?</h3>', writeup, re.S).group(0)
         tags = re.search(r'<span class="pv-tags">(.*?)</span></h3>', head, re.S).group(1)
-        self.assertTrue(tags.startswith('<span class="pv-how pv-plan pv-plan-conf"'))     # the plan, first
-        self.assertIn('Confirmatory<a href="?view=record#%s"' % first, tags)              # * leads to the deviations
-        self.assertIn('title="Confirmatory, with deviations:', tags)                       # a tooltip says what it means
+        self.assertTrue(tags.startswith('<a class="pv-how pv-tag pv-plan pv-plan-conf" href="?view=record#C2"'))
+        self.assertIn(">Confirmatory*</a>", tags)
+        self.assertIn('data-title="Confirmatory, with deviations"', tags)
         record = entrylib_pages.preview_html(doc, fmt=self.fmt, view="record")
         self.assertRegex(record, r'id="C2"><p class="cs-claim-meta">.*?C2.*?pv-plan-conf"')    # the record too
         by_id["C2"]["planning"] = "exploratory"
         writeup = entrylib_pages.preview_html(doc, fmt=self.fmt)
-        self.assertRegex(writeup, r'id="C2"><h3>.*?pv-plan-expl" title="Exploratory: [^"]+">Exploratory<')
+        self.assertRegex(writeup, r'id="C2"><h3>.*?pv-plan-expl"[^>]*title="This claim rests on what[^"]+">'
+                                  r'Exploratory<')
         del by_id["C2"]["planning"]
         writeup = entrylib_pages.preview_html(doc, fmt=self.fmt)
         self.assertRegex(writeup, r'id="C2"><h3>.*?pv-plan-none"[^>]*>Unstated<')              # no plan in the file
-        self.assertNotIn("planned test", record)
 
-    def test_the_support_card_counts_the_claims_by_plan_and_lists_them(self):
+    def test_the_support_card_counts_the_claims_by_what_they_rest_on_and_lists_them(self):
         doc = json.loads(json.dumps(EXAMPLE))
-        for c in doc["claims"]:
-            c["planning"] = "exploratory"
-        doc["claims"][0]["planning"] = "planned_estimate"
-        n = len(doc["claims"])
+        c2 = next(c for c in doc["claims"] if c["id"] == "C2")
+        c2["planning"] = "planned_estimate"
+        for cid in ("C5", "C6"):
+            doc["claims"].append(dict(json.loads(json.dumps(c2)), id=cid, name=f"Claim {cid}", planning="exploratory",
+                                      role="supporting"))
         writeup = entrylib_pages.preview_html(doc, fmt=self.fmt)
         card = re.search(r'<ul class="plan-list".*?</ul><div class="cs-popup-only" hidden>.*?</div></div>', writeup,
                          re.S).group(0)
         self.assertLess(writeup.index("plan-list"), writeup.index("<h2>Claims</h2>") if "<h2>Claims</h2>" in writeup
                         else len(writeup))                                                     # in the Support card
-        self.assertRegex(card, r'data-popup="plans-planned-estimate">.*?Planned<.*?<span class="plan-n">1</span>')
-        self.assertRegex(card, r'data-popup="plans-exploratory">.*?<span class="plan-n">%d</span>' % (n - 1))
-        pop = re.search(r'<div id="plans-planned-estimate" data-name="Planned claims · 1">(.*?)</div>', card,
+        self.assertRegex(card, r'data-popup="plans-confirmatory">.*?Confirmatory<.*?<span class="plan-n">1</span>')
+        self.assertRegex(card, r'data-popup="plans-exploratory">.*?<span class="plan-n">2</span>')
+        self.assertNotIn("plans-unstated", card)                     # assumptions have no tag
+        pop = re.search(r'<div id="plans-confirmatory" data-name="Confirmatory claims · 1">(.*?)</div>', card,
                         re.S).group(1)
-        first = doc["claims"][0]["id"]
-        self.assertIn('<a href="#%s">%s</a>' % (first, first), pop)                           # each claim, linked
-        self.assertLess(card.index("plans-planned-estimate"), card.index("plans-exploratory"))  # in a fixed order
+        self.assertIn("rests on a measurement", pop)
+        self.assertIn('<a href="#C2">C2</a>', pop)                                           # each claim, linked
+        self.assertLess(card.index("plans-confirmatory"), card.index("plans-exploratory"))    # in a fixed order
+
     def test_a_support_shows_the_figures_it_names_first(self):
         doc = json.loads(json.dumps(EXAMPLE))
         eid = doc["evidence"][0]["id"]

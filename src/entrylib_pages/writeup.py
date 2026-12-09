@@ -585,8 +585,13 @@ class _View:
         kinds = {sp.get("kind") for sp in _dicts(c.get("support"))}
         how = next((word for kind, word in SUPPORT_WORDS if kind in kinds), "")
         name = self.name(cid)
-        # the plan first, then key claim and the kind of support, all in one style (design §7.4, *Plan tags*)
-        tags = [pageview.plan_tag(c, f"{self.record}#{cid}")]
+        # the claim's two tags first (what it rests on, how its scrutiny came out), then key claim and the kind of
+        # support, all in one style (design §7.4, *Tags*); the kind is left out where the first tag already says it
+        # (*Proof*, *Argument*)
+        first = pageview.tag_of(c)
+        if (first, how) in (("proof", "proved"), ("argument", "argued")):
+            how = ""
+        tags = [pageview.tags(self.P, c, self.record, uid="w-")] if first else []
         tags += [f'<span class="pv-how pv-key">{KEY_CLAIM}</span>'] if cid in self.key else []
         tags += [f'<span class="pv-how">{esc(how)}</span>'] if how else []
         # one line: "Claim C1." (a link to the claim's own page, where it has one) and the name, the tags at the

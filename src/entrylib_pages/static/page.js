@@ -595,6 +595,7 @@ window.entrylibOpen = (function () {
 })();
 
 // A help link (data-help="<template id>") opens its template in a pop-up; without the script it goes to its page.
+// data-help-class gives the pop-up a class of its own: a claim's tag (design §7.4, *Tags*) opens a small panel.
 (function () {
   "use strict";
   var popups = {};
@@ -605,7 +606,8 @@ window.entrylibOpen = (function () {
     if (!tpl || !tpl.content) return;
     e.preventDefault();
     if (!popups[id]) {
-      popups[id] = window.entrylibPopup("help", a.getAttribute("data-title") || a.textContent);
+      popups[id] = window.entrylibPopup("help " + (a.getAttribute("data-help-class") || ""),
+        a.getAttribute("data-title") || a.textContent);
       popups[id].body.appendChild(tpl.content.cloneNode(true));
     }
     popups[id].open();
