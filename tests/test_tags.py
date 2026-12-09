@@ -51,11 +51,11 @@ class TestTags(unittest.TestCase):
         return re.search(r'<template id="tag-[wr]-C2-%d">(.*?)</template>' % n, tags, re.S).group(1)
 
     def test_a_planned_test_shows_its_outcome(self):
-        for outcome, word in (("supported", "Supported"), ("not_supported", "Refuted"),
-                              ("inconclusive", "Inconclusive")):
+        for outcome, word in (("supported", "supported"), ("not_supported", "refuted"),
+                              ("inconclusive", "inconclusive")):
             tags = self.tags(doc_with(planning="confirmatory", planned_at="2026-11-12T10:04:00Z",
                                       hypothesis={"outcome": outcome}))
-            self.assertEqual(self.words(tags), ["Confirmatory", word])
+            self.assertEqual(self.words(tags), ["confirmatory", word])
             first = self.panel(tags, 1)
             self.assertIn("<h2>Confirmatory</h2>", first)
             self.assertIn("This claim rests on a test the researchers set before seeing the results", first)
@@ -68,14 +68,14 @@ class TestTags(unittest.TestCase):
 
     def test_a_planned_measurement_has_no_level_two(self):
         tags = self.tags(doc_with(planning="planned_estimate", planned_at="2026-11-12"))
-        self.assertEqual(self.words(tags), ["Confirmatory"])
+        self.assertEqual(self.words(tags), ["confirmatory"])
         self.assertIn("rests on a measurement", tags)
         self.assertIn("<p>Planned on 12 November 2026.</p>", tags)
 
     def test_deviations_are_counted_and_linked(self):
         tags = self.tags(doc_with(planning="confirmatory_with_deviations", limitations=["L9", "L10"],
                                   hypothesis={"outcome": "inconclusive"}))
-        self.assertEqual(self.words(tags), ["Confirmatory*", "Inconclusive"])
+        self.assertEqual(self.words(tags), ["confirmatory*", "inconclusive"])
         first = self.panel(tags, 1)
         self.assertIn("<h2>Confirmatory, with deviations</h2>", first)
         self.assertIn("<p>2 deviations from the plan.</p>", first)
@@ -83,11 +83,11 @@ class TestTags(unittest.TestCase):
 
     def test_an_exploratory_claim_shows_no_outcome(self):
         tags = self.tags(doc_with(planning="exploratory", hypothesis={"outcome": "supported"}))
-        self.assertEqual(self.words(tags), ["Exploratory"])
+        self.assertEqual(self.words(tags), ["exploratory"])
         self.assertIn("Where it was found →", tags)
 
     def test_unstated_only_for_a_principal_claim(self):
-        self.assertEqual(self.words(self.tags(doc_with())), ["Unstated"])
+        self.assertEqual(self.words(self.tags(doc_with())), ["unstated"])
         self.assertNotIn("<p><a ", self.panel(self.tags(doc_with()), 1))      # nothing in the record to go to
         self.assertIsNone(pageview.tag_of({"id": "C4", "role": "supporting"}))
         self.assertIsNone(pageview.tag_of({"id": "C1", "assumption_category": "data", "planning": "exploratory"}))
@@ -99,7 +99,7 @@ class TestTags(unittest.TestCase):
         tags = self.tags(doc_with(type="formal", planning="confirmatory", hypothesis={"outcome": "supported"},
                                   support=[{"kind": "formal_proof", "evidence": "E9"}],
                                   verification="machine_checked", checks=checks))
-        self.assertEqual(self.words(tags), ["Proof", "Checked"])            # whatever its planning in the file
+        self.assertEqual(self.words(tags), ["proof", "checked"])            # whatever its planning in the file
         self.assertIn('<a href="?view=record#E9">Read the proof →</a>', self.panel(tags, 1))
         self.assertIn("<p>Confirmed by Lean 4 (proof software), A. Researcher (responsible for this entry) and "
                       "Claude Code (AI).</p>", self.panel(tags, 2))      # a partial check is not named
@@ -109,38 +109,38 @@ class TestTags(unittest.TestCase):
     def test_unchecked_and_disputed(self):
         tags = self.tags(doc_with(type="formal", verification="unchecked",
                                   support=[{"kind": "formal_proof", "evidence": "E9"}]))
-        self.assertEqual(self.words(tags), ["Proof", "Unchecked"])
+        self.assertEqual(self.words(tags), ["proof", "unchecked"])
         self.assertIn("No reviewer has confirmed all of it yet.", self.panel(tags, 2))
         checks = [{"by": "P8", "outcome": "disputed", "extent": "full", "notes": "Step 9."},
                   {"by": "P10", "outcome": "disputed", "extent": "full", "notes": "Old.", "resolution": "Fixed."}]
         tags = self.tags(doc_with(type="interpretive", verification="disputed", checks=checks,
                                   support=[{"kind": "argument"}]))
-        self.assertEqual(self.words(tags), ["Argument", "Disputed"])
+        self.assertEqual(self.words(tags), ["argument", "disputed"])
         self.assertIn("<p>Disputed by Ben Osei (reviewer).</p>", self.panel(tags, 2))   # a resolved one is not
         self.assertIn("Read the argument →", self.panel(tags, 1))
 
     def test_an_argument_without_verification_shows_no_level_two(self):
         tags = self.tags(doc_with(version="0.49", type="interpretive", planning="exploratory",
                                   support=[{"kind": "argument"}]))
-        self.assertEqual(self.words(tags), ["Argument"])
+        self.assertEqual(self.words(tags), ["argument"])
 
     def test_an_interpretive_claim_with_a_planned_test_is_confirmatory(self):
         tags = self.tags(doc_with(type="interpretive", planning="confirmatory", hypothesis={"outcome": "supported"}))
-        self.assertEqual(self.words(tags), ["Confirmatory", "Supported"])
+        self.assertEqual(self.words(tags), ["confirmatory", "supported"])
 
     def test_the_record_shows_the_same_tags_linking_in_the_page(self):
         tags = self.tags(doc_with(planning="confirmatory", hypothesis={"outcome": "supported"}), view="record")
-        self.assertEqual(self.words(tags), ["Confirmatory", "Supported"])
+        self.assertEqual(self.words(tags), ["confirmatory", "supported"])
         self.assertIn('href="#C2"', tags)
         self.assertIn('data-help="tag-r-C2-1" data-help-class="tag"', tags)
 
     def test_every_file_version(self):
         for version in ("0.39", "0.46", "0.47", "0.48", "0.49", "0.50"):
             tags = self.tags(doc_with(version=version, planning="confirmatory", hypothesis={"outcome": "supported"}))
-            self.assertEqual(self.words(tags), ["Confirmatory", "Supported"], version)
+            self.assertEqual(self.words(tags), ["confirmatory", "supported"], version)
             tags = self.tags(doc_with(version=version, type="formal",
                                       support=[{"kind": "formal_proof", "evidence": "E9"}]))
-            self.assertEqual(self.words(tags)[0], "Proof", version)
+            self.assertEqual(self.words(tags)[0], "proof", version)
 
     def test_a_claim_drawn_alone_has_the_same_tags(self):
         from entrylib_pages.format import using
@@ -149,7 +149,7 @@ class TestTags(unittest.TestCase):
             html = pageview.claim_tags(doc, "C2", record="/p/x/record", uid="ex-",
                                        also=("/read?view=claims&planning=test", "Claims like this"))
             self.assertEqual(pageview.claim_tags(doc, "C99"), "")
-        self.assertEqual(self.words(html), ["Confirmatory*", "Supported"])
+        self.assertEqual(self.words(html), ["confirmatory*", "supported"])
         self.assertIn("<p>1 deviation from the plan.</p>", html)
         self.assertIn('<a href="/p/x/record#L9">What changed →</a> · '
                       '<a href="/read?view=claims&amp;planning=test">Claims like this →</a>', html)

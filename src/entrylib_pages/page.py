@@ -1094,41 +1094,42 @@ def _date(x):
 #: its word, its colour (a CSS class), its text (shown on hover and in its panel) and the label of the panel's link to
 #: the claim's place in the record (None: no link).
 TAGS = {
-    "test": ("Confirmatory", "conf",
+    "test": ("confirmatory", "conf",
              "This claim rests on a test the researchers set before seeing the results: they wrote down what they "
              "expected, and what would count as passing or failing.", "How it was planned"),
-    "measurement": ("Confirmatory", "conf",
+    "measurement": ("confirmatory", "conf",
                     "This claim rests on a measurement the researchers planned before seeing the results: they "
                     "decided what to measure and how. A measurement has no pass or fail.", "How it was planned"),
-    "deviations": ("Confirmatory*", "conf",
+    "deviations": ("confirmatory*", "conf",
                    "This claim rests on a test or measurement the researchers planned before seeing the results, but "
                    "the study departed from that plan.", "What changed"),
-    "exploratory": ("Exploratory", "expl",
+    "exploratory": ("exploratory", "expl",
                     "This claim rests on what the researchers found while exploring their data, without a plan made "
                     "beforehand. It was not tested against an expectation set in advance.", "Where it was found"),
-    "proof": ("Proof", "plan",
+    "proof": ("proof", "plan",
               "This claim rests on a mathematical proof: a chain of logical steps from assumptions the researchers "
               "state.", "Read the proof"),
-    "argument": ("Argument", "plan",
+    "argument": ("argument", "plan",
                  "This claim rests on the researchers' reasoning from their evidence: an interpretation, not a "
                  "measurement or a proof.", "Read the argument"),
-    "unstated": ("Unstated", "none",
+    "unstated": ("unstated", "none",
                  "The study does not say whether this claim rests on a plan made before seeing the results.", None),
 }
 TAG_ORDER = ("test", "measurement", "deviations", "exploratory", "proof", "argument", "unstated")
-#: A panel's title, where it says more than the tag's word.
+#: A panel's title, where it says more than the tag's word; otherwise the word, capitalised as a heading. Tags are
+#: written in lower case, as the write-up's other tags are ("key claim", "evidence").
 TAG_TITLES = {"deviations": "Confirmatory, with deviations"}
 #: Level 2: its word, its text and the label of the panel's link.
 SCRUTINY = {
-    "supported": ("Supported", "The results passed the test the researchers set in advance. This is strong support, "
+    "supported": ("supported", "The results passed the test the researchers set in advance. This is strong support, "
                                "not proof: a later study could still overturn it.", "How it was tested"),
-    "refuted": ("Refuted", "The results failed the test the researchers set in advance: they went against what was "
+    "refuted": ("refuted", "The results failed the test the researchers set in advance: they went against what was "
                            "expected.", "How it was tested"),
-    "inconclusive": ("Inconclusive", "The results neither passed nor failed the test the researchers set in "
+    "inconclusive": ("inconclusive", "The results neither passed nor failed the test the researchers set in "
                                      "advance.", "How it was tested"),
-    "checked": ("Checked", "A reviewer went through all of it and confirmed it.", "All checks"),
-    "unchecked": ("Unchecked", "No reviewer has confirmed all of it yet.", "All checks"),
-    "disputed": ("Disputed", "A reviewer found a problem in it that has not been resolved.", "All checks"),
+    "checked": ("checked", "A reviewer went through all of it and confirmed it.", "All checks"),
+    "unchecked": ("unchecked", "No reviewer has confirmed all of it yet.", "All checks"),
+    "disputed": ("disputed", "A reviewer found a problem in it that has not been resolved.", "All checks"),
 }
 OUTCOMES = {"supported": "supported", "not_supported": "refuted", "inconclusive": "inconclusive"}
 VERIFICATION = {"machine_checked": "checked", "peer_checked": "checked", "agent_checked": "checked",
@@ -1273,12 +1274,12 @@ def tags(P, c, record="", uid="", also=None):
     cid = _s(c.get("id"))
     word, colour, text, label = TAGS[key]
     href = _tag_target(P, c, key, record)
-    out = _tag(word, f"pv-how pv-tag pv-plan pv-plan-{colour}", text, TAG_TITLES.get(key, word),
+    out = _tag(word, f"pv-how pv-tag pv-plan pv-plan-{colour}", text, TAG_TITLES.get(key, word[:1].upper() + word[1:]),
                tag_fact(P, c, key), href if label else f"{record}#{cid}", label, f"tag-{uid}{cid}-1", also)
     second = scrutiny_of(c)
     if second:
         word, text, label = SCRUTINY[second]
-        out += _tag(word, "pv-how pv-tag", text, word, tag_fact(P, c, second), f"{record}#{cid}", label,
+        out += _tag(word, "pv-how pv-tag", text, word[:1].upper() + word[1:], tag_fact(P, c, second), f"{record}#{cid}", label,
                     f"tag-{uid}{cid}-2")
     return out
 

@@ -220,17 +220,17 @@ class TestPreview(unittest.TestCase):
         head = re.search(r'<article class="pv-claim" id="C2"><h3>.*?</h3>', writeup, re.S).group(0)
         tags = re.search(r'<span class="pv-tags">(.*?)</span></h3>', head, re.S).group(1)
         self.assertTrue(tags.startswith('<a class="pv-how pv-tag pv-plan pv-plan-conf" href="?view=record#C2"'))
-        self.assertIn(">Confirmatory*</a>", tags)
+        self.assertIn(">confirmatory*</a>", tags)
         self.assertIn('data-title="Confirmatory, with deviations"', tags)
         record = entrylib_pages.preview_html(doc, fmt=self.fmt, view="record")
         self.assertRegex(record, r'id="C2"><p class="cs-claim-meta">.*?C2.*?pv-plan-conf"')    # the record too
         by_id["C2"]["planning"] = "exploratory"
         writeup = entrylib_pages.preview_html(doc, fmt=self.fmt)
         self.assertRegex(writeup, r'id="C2"><h3>.*?pv-plan-expl"[^>]*title="This claim rests on what[^"]+">'
-                                  r'Exploratory<')
+                                  r'exploratory<')
         del by_id["C2"]["planning"]
         writeup = entrylib_pages.preview_html(doc, fmt=self.fmt)
-        self.assertRegex(writeup, r'id="C2"><h3>.*?pv-plan-none"[^>]*>Unstated<')              # no plan in the file
+        self.assertRegex(writeup, r'id="C2"><h3>.*?pv-plan-none"[^>]*>unstated<')              # no plan in the file
 
     def test_the_support_card_counts_the_claims_by_what_they_rest_on_and_lists_them(self):
         doc = json.loads(json.dumps(EXAMPLE))
@@ -244,7 +244,7 @@ class TestPreview(unittest.TestCase):
                          re.S).group(0)
         self.assertLess(writeup.index("plan-list"), writeup.index("<h2>Claims</h2>") if "<h2>Claims</h2>" in writeup
                         else len(writeup))                                                     # in the Support card
-        self.assertRegex(card, r'data-popup="plans-confirmatory">.*?Confirmatory<.*?<span class="plan-n">1</span>')
+        self.assertRegex(card, r'data-popup="plans-confirmatory">.*?confirmatory<.*?<span class="plan-n">1</span>')
         self.assertRegex(card, r'data-popup="plans-exploratory">.*?<span class="plan-n">2</span>')
         self.assertNotIn("plans-unstated", card)                     # assumptions have no tag
         pop = re.search(r'<div id="plans-confirmatory" data-name="Confirmatory claims · 1">(.*?)</div>', card,
