@@ -32,7 +32,8 @@ SEGMENT = re.compile(r"\$\$.+?\$\$|\$[^$\s][^$]*?\$|\\\(.+?\\\)|\[\[[^\]]+\]\]|`
 CLAIM_REF = re.compile(r"\bC\d+\b")
 #: The mark of a statement's part, (a), (b), … (claimset §8 rule 11).
 PART = re.compile(r"(?:(?<=[\s:;.])|^)\(([a-h])\)\s")
-#: How a claim's support is named in its heading, the first of its kinds that is listed here.
+#: How a claim's support was named in its heading until pages 0.12, the first of its kinds that is listed here. The
+#: heading no longer names it (design §7.4, *Tags*: level 1 says what the claim rests on); kept for callers of 0.11.
 SUPPORT_WORDS = (("formal_proof", "proved"), ("empirical_quant", "evidence"), ("empirical_qual", "evidence"),
                  ("empirical_obs", "evidence"), ("simulation", "simulation"), ("demonstration", "demonstration"),
                  ("argument", "argued"), ("cited", "from earlier work"), ("consensus", "established knowledge"),
@@ -80,8 +81,9 @@ def _day(ts):
         return esc(str(ts))
 
 
-#: The mark of a claim or a term the authors chose as one of the claimset's highlights (spec §3.1).
-KEY_CLAIM, KEY_TERM = "key claim", "key term"
+#: The mark of a claim or a term the authors chose as one of the claimset's highlights (spec §3.1): one word for both
+#: (design §7.4, *Tags*); pageview.key_tag draws it.
+KEY_CLAIM = KEY_TERM = pageview.KEY
 
 
 def cites(cited, shown):
@@ -582,18 +584,11 @@ class _View:
     # ---------- a claim ----------
     def claim(self, c):
         cid = c["id"]
-        kinds = {sp.get("kind") for sp in _dicts(c.get("support"))}
-        how = next((word for kind, word in SUPPORT_WORDS if kind in kinds), "")
         name = self.name(cid)
-        # the claim's two tags first (what it rests on, how its scrutiny came out), then key claim and the kind of
-        # support, all in one style (design §7.4, *Tags*); the kind is left out where the first tag already says it
-        # (*Proof*, *Argument*)
+        # the claim's two tags (what it rests on, how its scrutiny came out), then *key* (design §7.4, *Tags*)
         first = pageview.tag_of(c)
-        if (first, how) in (("proof", "proved"), ("argument", "argued")):
-            how = ""
         tags = [pageview.tags(self.P, c, self.record, uid="w-")] if first else []
-        tags += [f'<span class="pv-how pv-key">{KEY_CLAIM}</span>'] if cid in self.key else []
-        tags += [f'<span class="pv-how">{esc(how)}</span>'] if how else []
+        tags += [pageview.key_tag("claim", cid, uid="w-")] if cid in self.key else []
         # one line: "Claim C1." (a link to the claim's own page, where it has one) and the name, the tags at the
         # right (design §7.4, *A leaner entry page*)
         # the whole heading, "Claim C1." and the name, in the colour of the claim's Support band, the score and band in
@@ -707,7 +702,7 @@ class _View:
         d = self.defs[did]
         sym = d.get("symbol")
         symbol = f' <span class="pv-symbol">{self.text(sym)}</span>' if isinstance(sym, str) and sym.strip() else ""
-        symbol += f' <span class="pv-how pv-key">{KEY_TERM}</span>' if did in self.key else ""
+        symbol += f' {pageview.key_tag("term", did, uid="w-")}' if did in self.key else ""
         # its own address, to copy and share (design §7.4, *Write-up*: every term has a link of its own)
         link = f' <a class="pv-term-link" href="#{esc(did)}" title="Link to this term">{esc(did)}</a>'
         return (f'<div class="pv-term" id="{esc(did)}"><dt>{esc(pageview._s(d.get("term")))}{symbol}{link}</dt>'
