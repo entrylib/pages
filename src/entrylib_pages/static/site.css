@@ -906,7 +906,7 @@ a.pv-tag.pv-attn { color: var(--attn); background: var(--attn-bg); border-color:
 /* A claim's tags are links: each opens a small panel (design §7.4, *Tags*), its text, one line on the claim and a link
    to the record; on a phone too, a panel, not the whole screen */
 a.pv-tag { text-decoration: none; }
-a.pv-tag:not(.pv-plan) { color: var(--muted); }
+a.pv-tag:not(.pv-plan):not(.pv-attn):not(.pv-key) { color: var(--muted); }   /* level 2, grey */
 a.pv-tag:hover, a.pv-tag:focus-visible { text-decoration: underline; }
 dialog.popup.tag { width: min(92vw, 460px); }
 dialog.tag .popup-body { padding: 18px 60px 16px 22px; }
