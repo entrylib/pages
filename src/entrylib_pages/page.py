@@ -1089,21 +1089,23 @@ def _date(x):
     return f"{int(m.group(3))} {MONTHS[int(m.group(2)) - 1]} {m.group(1)}"
 
 
-#: The tags of a claim (design §7.4, *Tags*). Level 1 says what the claim rests on, and is always shown; level 2 says
+#: The tags of a claim (design §7.4, *Tags*). Every level-1 tag is the same blue, filled: colour says only that the tag
+#: is what the claim rests on, and the word says which; a plan not kept to (confirmatory*) has a dashed frame, and an
+#: unstated one is grey. Level 2 is framed in grey, and amber only when disputed: the one state a reader must stop at. Level 1 says what the claim rests on, and is always shown; level 2 says
 #: how its scrutiny came out, and is shown only where there was some. No word is used on both levels. Each level-1 tag:
 #: its word, its colour (a CSS class), its text (shown on hover and in its panel) and the label of the panel's link to
 #: the claim's place in the record (None: no link).
 TAGS = {
-    "test": ("confirmatory", "conf",
+    "test": ("confirmatory", "plan",
              "This claim rests on a test the researchers set before seeing the results: they wrote down what they "
              "expected, and what would count as passing or failing.", "How it was planned"),
-    "measurement": ("confirmatory", "conf",
+    "measurement": ("confirmatory", "plan",
                     "This claim rests on a measurement the researchers planned before seeing the results: they "
                     "decided what to measure and how. A measurement has no pass or fail.", "How it was planned"),
-    "deviations": ("confirmatory*", "conf",
+    "deviations": ("confirmatory*", "plan",
                    "This claim rests on a test or measurement the researchers planned before seeing the results, but "
                    "the study departed from that plan.", "What changed"),
-    "exploratory": ("exploratory", "expl",
+    "exploratory": ("exploratory", "plan",
                     "This claim rests on what the researchers found while exploring their data, without a plan made "
                     "beforehand. It was not tested against an expectation set in advance.", "Where it was found"),
     "proof": ("proof", "plan",
@@ -1279,7 +1281,7 @@ def tags(P, c, record="", uid="", also=None):
     second = scrutiny_of(c)
     if second:
         word, text, label = SCRUTINY[second]
-        out += _tag(word, "pv-how pv-tag", text, word[:1].upper() + word[1:], tag_fact(P, c, second), f"{record}#{cid}", label,
+        out += _tag(word, "pv-how pv-tag" + (" pv-attn" if second == "disputed" else ""), text, word[:1].upper() + word[1:], tag_fact(P, c, second), f"{record}#{cid}", label,
                     f"tag-{uid}{cid}-2")
     return out
 

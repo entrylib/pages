@@ -76,7 +76,7 @@ class TestTags(unittest.TestCase):
         tags = self.tags(doc_with(planning="confirmatory_with_deviations", limitations=["L9", "L10"],
                                   hypothesis={"outcome": "inconclusive"}))
         self.assertEqual(self.words(tags), ["confirmatory*", "inconclusive"])
-        self.assertIn('class="pv-how pv-tag pv-plan pv-plan-conf pv-plan-dev"', tags)   # the plan's green, dashed
+        self.assertIn('class="pv-how pv-tag pv-plan pv-plan-plan pv-plan-dev"', tags)   # the same blue, dashed
         self.assertNotIn("pv-plan-dev", self.tags(doc_with(planning="confirmatory", hypothesis={"outcome": "supported"})))
         first = self.panel(tags, 1)
         self.assertIn("<h2>Confirmatory, with deviations</h2>", first)
@@ -112,12 +112,15 @@ class TestTags(unittest.TestCase):
         tags = self.tags(doc_with(type="formal", verification="unchecked",
                                   support=[{"kind": "formal_proof", "evidence": "E9"}]))
         self.assertEqual(self.words(tags), ["proof", "unchecked"])
+        self.assertNotIn("pv-attn", tags)                                   # level 2 is grey
+        self.assertIn('class="pv-how pv-tag pv-plan pv-plan-plan"', tags)    # level 1 is blue, whatever its kind
         self.assertIn("No reviewer has confirmed all of it yet.", self.panel(tags, 2))
         checks = [{"by": "P8", "outcome": "disputed", "extent": "full", "notes": "Step 9."},
                   {"by": "P10", "outcome": "disputed", "extent": "full", "notes": "Old.", "resolution": "Fixed."}]
         tags = self.tags(doc_with(type="interpretive", verification="disputed", checks=checks,
                                   support=[{"kind": "argument"}]))
         self.assertEqual(self.words(tags), ["argument", "disputed"])
+        self.assertIn('class="pv-how pv-tag pv-attn"', tags)                # disputed alone is amber
         self.assertIn("<p>Disputed by Ben Osei (reviewer).</p>", self.panel(tags, 2))   # a resolved one is not
         self.assertIn("Read the argument →", self.panel(tags, 1))
 
