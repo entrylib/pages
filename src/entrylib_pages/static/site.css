@@ -142,7 +142,7 @@ main { min-height: 60vh; }
 .claim-example .ex-label, .claim-example .ex-limit .k { font-size: 13px; color: var(--muted); }
 .claim-example .ex-label { margin-right: 2px; }
 .claim-example .chip { display: inline-block; font-size: 13px; padding: 2px 8px; border: 1px solid var(--rule-light);
-  border-radius: 999px; background: var(--bg, #fff); color: var(--accent); text-decoration: none; }
+  border-radius: 999px; background: var(--ground); color: var(--accent); text-decoration: none; }
 .claim-example .chip:hover { text-decoration: underline; }
 .claim-example .ex-limit { margin: 0 0 12px; font-size: 14px; }
 .claim-example .ex-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
