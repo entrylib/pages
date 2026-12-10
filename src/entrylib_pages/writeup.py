@@ -84,6 +84,8 @@ def _day(ts):
 #: The mark of a claim or a term the authors chose as one of the claimset's highlights (spec §3.1): one word for both
 #: (design §7.4, *Tags*); pageview.key_tag draws it.
 KEY_CLAIM = KEY_TERM = pageview.KEY
+#: The length at which an evidence's title, without a name, cuts the first sentence of its description.
+EVIDENCE_TITLE = 90
 
 
 def cites(cited, shown):
@@ -351,10 +353,24 @@ class _View:
                 f'<span class="pv-count">{n} step{"s" if n != 1 else ""}</span></summary>'
                 f'<ol class="pv-steps">{"".join(items)}</ol>{end}</details>')
 
+    def evidence_title(self, e):
+        """A support entry's title (design §7.4, *Write-up*): its evidence's ID and name (claimset §3.4, from v0.50 as
+        amended on 2026-12-10), or, without a name, its ID and the first sentence of its description, cut at a word."""
+        name = e.get("name")
+        if isinstance(name, str) and name.strip():
+            shown = self.text(" ".join(name.split()))
+        else:
+            first = pageview._first_sentence(pageview._s(e.get("description", "")), 10 ** 6).rstrip(".;: ")
+            if len(first) > EVIDENCE_TITLE:
+                first = first[:EVIDENCE_TITLE].rsplit(" ", 1)[0].rstrip(",;:") + "…"
+            shown = esc(first)
+        return f'<p class="pv-ev-title">{esc(e["id"])}{" · " + shown if shown else ""}</p>'
+
     def evidence_block(self, c, sp, e):
         """The observations a support entry cites, with the figures it cites (cited_figures: those it names, "supported
-        by Figure 15", or else those that show the observations); the whole of the evidence is on the record page."""
-        P, eid, out = self.P, e["id"], []
+        by Figure 15", or else those that show the observations), under its title; the whole of the evidence is on the
+        record page."""
+        P, eid, out = self.P, e["id"], [self.evidence_title(e)]
         cited = _strs(sp.get("results"))
         strip = self.figure_strip(self.cited_figures(e, sp), self.figures(e), f"gal-{eid}", f"{self.record}#{eid}")
         if strip:
@@ -379,7 +395,7 @@ class _View:
                     out.append(pageview._table(P, eid, t, main=pageview.main_evidence(c) == eid))
         out.append(f'<p class="pv-more">Everything recorded for this evidence: '
                    f'<a href="{esc(self.record)}#{esc(eid)}">{esc(eid)} in the record</a>.</p>')
-        return '<div class="pv-evidence"><p class="pv-label">Evidence</p>' + "".join(out) + "</div>"
+        return '<div class="pv-ev">' + "".join(out) + "</div>"
 
     def support(self, c):
         """Under a statement: its proof, its evidence, its argument, the work it rests on: one line, "Rests on", with
@@ -387,7 +403,7 @@ class _View:
         out, proof = [], self.proof(c)
         if proof is not None:
             out.append(self.proof_block(proof))
-        checked, checks, figs, every = [], [], [], []
+        checked, checks, figs, every, blocks = [], [], [], [], []
         cited = [t for t in _strs(c.get("depends_on")) if t in self.P.cited_claims]
         rests = [self.P.cited_link(t, name=True) + self.P.cited_mark(t) for t in dict.fromkeys(cited)]
         for sp in _dicts(c.get("support")):
@@ -400,7 +416,9 @@ class _View:
                     figs += [a for a in self.cited_figures(e, sp) if a not in figs]   # with the figures it cites
                     every += [a for a in self.figures(e) if a not in every]
                 else:
-                    out.append(self.evidence_block(c, sp, e))
+                    if not blocks:                      # one heading for all of them, where the first stands
+                        out.append(None)
+                    blocks.append(self.evidence_block(c, sp, e))
             elif kind == "cited":
                 rid = sp.get("reference")
                 target = self.refs[rid].get("target") if rid in self.refs else sp.get("target")
@@ -420,6 +438,9 @@ class _View:
                        f'record.</p>')
         if rests:
             out.append(f'<p class="pv-rests"><span class="pv-label">Rests on</span> {" · ".join(rests)}</p>')
+        if blocks:
+            out[out.index(None)] = ('<div class="pv-evidence"><p class="pv-label">Evidence</p>' + "".join(blocks)
+                                    + "</div>")
         return "".join(out)
 
     def beside(self, c):

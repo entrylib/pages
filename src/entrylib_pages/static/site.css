@@ -950,6 +950,11 @@ dialog.tag .popup-body p { margin: 0 0 8px; }
 .pv-end { float: right; color: var(--muted); }
 .pv-evidence { display: flex; flex-direction: column; gap: 10px; }
 .pv-evidence > * { margin-top: 0; margin-bottom: 0; min-width: 0; max-width: 100%; }
+/* each support entry under the one heading, titled by its evidence's ID and name (design §7.4, *Write-up*) */
+.pv-ev { display: flex; flex-direction: column; gap: 10px; }
+.pv-ev > * { margin-top: 0; margin-bottom: 0; min-width: 0; max-width: 100%; }
+.pv-ev + .pv-ev { border-top: 1px solid var(--rule-light); padding-top: 12px; margin-top: 4px; }
+.pv-ev-title { font-weight: 600; }
 .pv-rests { font-size: 16px; }
 .pv-rests .pv-label { display: inline; margin-right: 6px; }
 /* What an entry takes from other entries (design §7.4, *Cited claims and definitions*): the cited violet, used for
@@ -1094,7 +1099,7 @@ dialog.rows .popup-body { max-height: 90vh; overflow: auto; padding: 20px 64px 2
   .cs-table table { font-size: 9pt; }
   .cs-figure img { max-height: 90mm; object-fit: contain; }
   .pv-defs { break-after: avoid; }
-  .pv-defs > .pv-label, .pv-evidence > .pv-label, .pv-remarks > .pv-label { break-after: avoid; }
+  .pv-defs > .pv-label, .pv-evidence > .pv-label, .pv-remarks > .pv-label, .pv-ev-title { break-after: avoid; }
   .cs-page a, .cs-body a, .cs-header a { color: inherit !important; text-decoration: none; }
   .cs-refs a[href^="http"] { text-decoration: underline; }
   details.pv-proof > summary { list-style: none; }
