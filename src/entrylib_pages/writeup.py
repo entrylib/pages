@@ -588,7 +588,9 @@ class _View:
         # the claim's two tags (what it rests on, how its scrutiny came out), then *key* (design §7.4, *Tags*)
         first = pageview.tag_of(c)
         tags = [pageview.tags(self.P, c, self.record, uid="w-")] if first else []
-        tags += [pageview.key_tag("claim", cid, uid="w-")] if cid in self.key else []
+        own = self.claim_url(cid) if callable(self.claim_url) else None
+        # *key*'s panel leads to the claim's own page where it has one, otherwise to the claim here
+        tags += [pageview.key_tag("claim", cid, href=own or None, uid="w-")] if cid in self.key else []
         # one line: "Claim C1." (a link to the claim's own page, where it has one) and the name, the tags at the
         # right (design §7.4, *A leaner entry page*)
         # the whole heading, "Claim C1." and the name, in the colour of the claim's Support band, the score and band in
@@ -600,7 +602,6 @@ class _View:
         called = f'<span class="pv-claim-id">{self.called(c)} {esc(cid)}{"." if name else ""}</span>'
         shown = re.sub(r"</?a\b[^>]*>", "", textview.html(name)) if name else ""      # no link inside the link
         text = called + (f' <span class="pv-name">{shown}</span>' if name else "")
-        own = self.claim_url(cid) if callable(self.claim_url) else None
         if isinstance(own, str) and own:
             text = f'<a class="pv-claim-link" href="{esc(own)}" title="The page of this claim">{text}</a>'
         head = (f'<h3><span class="pv-head-text{" band-" + band if band else ""}"{hint}>{text}</span>'

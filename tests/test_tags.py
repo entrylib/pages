@@ -89,11 +89,14 @@ class TestTags(unittest.TestCase):
         self.assertEqual(self.words(tags), ["exploratory"])
         self.assertIn("Where it was found →", tags)
 
-    def test_unstated_only_for_a_principal_claim(self):
+    def test_unstated_for_every_claim_without_planning_but_an_assumption(self):
         self.assertEqual(self.words(self.tags(doc_with())), ["unstated"])
         self.assertNotIn("<p><a ", self.panel(self.tags(doc_with()), 1))      # nothing in the record to go to
-        self.assertIsNone(pageview.tag_of({"id": "C4", "role": "supporting"}))
+        for role in ("principal", "secondary", "supporting"):                 # a file before v0.48 (entry 2026.000018)
+            self.assertEqual(pageview.tag_of({"id": "C4", "role": role, "type": "descriptive"}), "unstated")
+        self.assertEqual(self.words(self.tags(doc_with(role="secondary"))), ["unstated"])
         self.assertIsNone(pageview.tag_of({"id": "C1", "assumption_category": "data", "planning": "exploratory"}))
+        self.assertIsNone(pageview.tag_of({"id": "C1", "support": [{"kind": "assumption"}]}))
 
     def test_a_proof_shows_its_checks_with_the_reviewers_names(self):
         checks = [{"by": "P7", "outcome": "confirmed", "extent": "full"},
@@ -170,6 +173,9 @@ class TestTags(unittest.TestCase):
                       'data-title="Key claim"', tags)
         self.assertIn(">key</a>", tags)
         self.assertIn("<h2>Key claim</h2><p>One of the findings the authors chose to highlight", tags)
+        self.assertIn('<p><a href="#C2">Go to the claim →</a></p></template>', tags)      # a link to the claim
+        own = pageview.key_tag("claim", "C2", href="/p/2026.000018/C2", uid="w-")      # its own page, where it has one
+        self.assertIn('<p><a href="/p/2026.000018/C2">Go to the claim →</a></p>', own)
         self.assertNotIn("simulation", tags)
         self.assertEqual(re.findall(r'>([^<>]+)</a>(?=<template)', tags), ["confirmatory", "supported", "key"])
 
@@ -177,6 +183,7 @@ class TestTags(unittest.TestCase):
         html = entrylib_pages.preview_html(doc_with(), fmt=self.fmt, view="write-up")
         self.assertIn('<a class="pv-how pv-tag pv-key" href="#D2" data-help="tag-w-D2-key"', html)   # D2 highlighted
         self.assertIn("<h2>Key term</h2><p>One of the terms the authors chose to highlight", html)
+        self.assertIn('<p><a href="#D2">Go to the term →</a></p></template>', html)
 
     def test_a_claim_not_highlighted_has_no_key(self):
         doc = doc_with(planning="exploratory")

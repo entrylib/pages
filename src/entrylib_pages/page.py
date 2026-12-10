@@ -1148,8 +1148,9 @@ def _assumption(c):
 
 def tag_of(c):
     """A claim's level-1 tag, a key of TAGS, for a file of any version: *Proof* for a formal claim, *Argument* for an
-    interpretive one without a test or an estimate, the others from its `planning`. *Unstated* for a principal claim
-    that gives no planning; None for an assumption, or another claim that gives none."""
+    interpretive one without a test or an estimate, the others from its `planning`. *Unstated* for any other claim
+    that gives no planning (from v0.48 the platform derives every claim's planning, so only an older file has one);
+    None for an assumption."""
     if not isinstance(c, dict) or _assumption(c):
         return None
     p = c.get("planning")
@@ -1161,7 +1162,7 @@ def tag_of(c):
            "exploratory": "exploratory"}.get(p)
     if key:
         return key
-    return "unstated" if c.get("role") == "principal" else None
+    return "unstated"
 
 
 def scrutiny_of(c):
@@ -1308,16 +1309,17 @@ def claim_tags(doc, cid, record="", uid="", also=None):
 #: word for both, green (design §7.4, *Tags*); its panel's title and text say which.
 KEY = "key"
 KEY_TEXTS = {"claim": ("Key claim", "One of the findings the authors chose to highlight: what they would want a reader "
-                                    "to see first."),
+                                    "to see first.", "Go to the claim"),
              "term": ("Key term", "One of the terms the authors chose to highlight: a term this study introduces that "
-                                  "a reader needs.")}
+                                  "a reader needs.", "Go to the term")}
 
 
 def key_tag(kind, at, href=None, uid=""):
     """*Key* beside a highlighted claim or term (`kind`, "claim" or "term"; `at`, its ID): a link that opens its panel
-    (page.js, data-help), and without the script leads to `href`, by default the claim or the term itself."""
-    title, text = KEY_TEXTS[kind]
-    return _tag(KEY, "pv-how pv-tag pv-key", text, title, "", href or f"#{at}", None, f"tag-{uid}{at}-key")
+    (page.js, data-help), which links to `href`, by default the claim or the term on the page; without the script the
+    tag leads there itself."""
+    title, text, label = KEY_TEXTS[kind]
+    return _tag(KEY, "pv-how pv-tag pv-key", text, title, "", href or f"#{at}", label, f"tag-{uid}{at}-key")
 
 
 def tag_span(key):
