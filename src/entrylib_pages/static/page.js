@@ -495,6 +495,7 @@ window.entrylibOpen = (function () {
   document.addEventListener("click", function (e) {
     var a = e.target.closest('a[href^="#"], a[data-popup]');
     if (!a || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || a.closest(".cs-toc")) return;
+    if (a.hasAttribute("data-help")) return;               // a tag opens its own panel, not the item as well
     if (!(body.contains(a) || a.closest(".panel") || a.closest(".cs-header") ||
           (popup && popup.dialog.contains(a)))) return;
     var id = a.getAttribute("data-popup") || decodeURIComponent(a.getAttribute("href").slice(1));
@@ -596,6 +597,7 @@ window.entrylibOpen = (function () {
 
 // A help link (data-help="<template id>") opens its template in a pop-up; without the script it goes to its page.
 // data-help-class gives the pop-up a class of its own: a claim's tag (design §7.4, *Tags*) opens a small panel.
+// Following a link in it closes it and every pop-up under it, so that the page shows where the link leads.
 (function () {
   "use strict";
   var popups = {};
@@ -609,6 +611,10 @@ window.entrylibOpen = (function () {
       popups[id] = window.entrylibPopup("help " + (a.getAttribute("data-help-class") || ""),
         a.getAttribute("data-title") || a.textContent);
       popups[id].body.appendChild(tpl.content.cloneNode(true));
+      popups[id].body.addEventListener("click", function (e) {
+        if (!e.target.closest("a[href]")) return;
+        document.querySelectorAll("dialog[open]").forEach(function (d) { d.close(); });
+      });
     }
     popups[id].open();
   });
