@@ -277,11 +277,12 @@ def contents(sections, more="", doc=None):
 
 def not_claimed(doc):
     """The section *Not claimed* (design §7.6): the claimset's planned proofs that give no claim of their own and went into
-    no claim (claimset §3.1.1, `exploration.not_claimed` without `into`), one item each; those with `into` are shown
-    under their claims (page.earlier_block). (html, count of what it lists); ("", 0) when it lists nothing."""
+    no claim (claimset §3.1.1, `exploration.not_claimed` without `into`), or went into a claim of another entry
+    (`because: moved`), one item each; those with `into` a claim of the file are shown under their claims
+    (page.earlier_block). (html, count of what it lists); ("", 0) when it lists nothing."""
     doc = fmt.derived(doc)
     entries = pageview.not_claimed_entries(doc)
-    items = [x for x in entries if not x.get("into")]
+    items = [x for x in entries if not x.get("into") or x.get("because") == "moved"]   # moved: into another entry
     if not items:
         return "", 0
     P = pageview._Claimset(doc)
@@ -290,7 +291,8 @@ def not_claimed(doc):
     return ('<section class="cs-section" id="not-claimed"><h2>Not claimed</h2><p class="small">Planned proofs that '
             f'give no claim of their own; the lab record has each with its reason.{under}</p>'
             '<ul class="cs-not-claimed">'
-            + "".join(pageview.not_claimed_item(x, P.text, P.lab_record, P.hypotheses) for x in items)
+            + "".join(pageview.not_claimed_item(x, P.text, P.lab_record, P.hypotheses, cited=P.cited_link)
+                      for x in items)
             + "</ul></section>",
             len(items))
 
