@@ -1517,9 +1517,10 @@ def main_evidence(c):
 NOT_CLAIMED_VERDICT = {"supported": "proved", "not_supported": "not proved",
                        "inconclusive": "tried by proof, inconclusive"}
 NOT_CLAIMED_BECAUSE = {"reworded": "then reworded", "revised": "then merged", "abandoned": "then dropped",
-                       "defective": "repeated"}
+                       "defective": "repeated", "moved": "stated in another entry"}
 #: What an entry with neither `statement` nor `why` reads: never its lab ID.
 NOT_CLAIMED_FALLBACK = {"reworded": "An earlier wording of this claim", "revised": "A hypothesis merged into this claim",
+                        "moved": "A result stated in another entry",
                         "abandoned": "A dropped hypothesis", "defective": "A void plan"}
 #: A lab record's event ID (lab record §4.2, §5): a writer's prefix (an agent's `AC2.`, a contributor's ORCID iD or
 #: `github-<account>.`), the event's type prefix and number, and a revision suffix (`.R2`, §4.3). A list of them
@@ -1624,11 +1625,12 @@ def lab_record_uri(doc):
     return None
 
 
-def not_claimed_item(x, text, lab=None, hyps=None, claim_href=None):
+def not_claimed_item(x, text, lab=None, hyps=None, claim_href=None, cited=None):
     """One entry of `not_claimed` as a list item (design §7.6, *Not claimed*): what its verdict decided (`statement`,
     written by `text`, maths as formulae; or else its `why` cleaned of lab IDs, a hypothesis of this claimset as a link to
     its claim, `hyps` {lab ID → claim ID}, at `claim_href(cid)`), the verdict and the reason, and a link to the lab
-    record whose tooltip alone names the lab IDs."""
+    record whose tooltip alone names the lab IDs. A result moved to another entry (`because: moved`) is followed by the
+    claim of that entry it names, drawn by `cited` (the page's cited_link), or by its label."""
     because = x.get("because")
     st, why = x.get("statement"), x.get("why")
     href = claim_href or (lambda cid: f"#{cid}")
@@ -1653,7 +1655,12 @@ def not_claimed_item(x, text, lab=None, hyps=None, claim_href=None):
     more = [i for i in removed if i not in (x.get("lab_event"), x.get("lab_plan"))]
     ids = "; ".join(t for t in (ids, ", ".join(more)) if t)
     link = (f' <a class="nc-lab" href="{esc(lab)}" title="{esc(ids)}">lab record</a>' if lab else "")
-    return (f'<li><span class="nc-what"{title}>{what}</span> <span class="nc-tail">— {esc(tail)}</span>{link}'
+    into = x.get("into")
+    where = ""
+    if because == "moved" and isinstance(into, str) and GLOBAL_ID.fullmatch(into):
+        where = ": " + (cited(into, name=True) if cited else
+                        f'<a class="cited-ref" href="{esc(cited_href(into))}">{esc(cited_label(into))}</a>')
+    return (f'<li><span class="nc-what"{title}>{what}</span> <span class="nc-tail">— {esc(tail)}</span>{where}{link}'
             "</li>")
 
 

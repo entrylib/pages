@@ -54,6 +54,19 @@ class TestCited(unittest.TestCase):
         self.assertNotIn('href="#R2"', line)                         # the reference to the cited claim: named once
         self.assertLess(line.index("cited-ref"), line.index('class="ref"'))
 
+    def test_a_result_moved_to_another_entry_is_listed_with_its_claim(self):
+        """A proved result another entry states (claimset v0.50 §3.1.1, `because: moved`) stays in Not claimed, with
+        the claim it names (design §7.6)."""
+        doc = json.loads(json.dumps(CITED))
+        doc.setdefault("study", {}).setdefault("exploration", {})["not_claimed"] = [
+            {"lab_event": "H1", "lab_plan": "PL7", "outcome": "supported", "because": "moved", "into": C4,
+             "why": "Re-derived and published in another study.", "statement": "sMAPE targets a weighted median"}]
+        for view in ("write-up", "record"):
+            nc = section(self.draw(view, doc=doc), "not-claimed")
+            self.assertIn("— proved, stated in another entry</span>: <a class=\"cited-ref\"", nc, view)
+            self.assertIn('<span class="cited-name">sMAPE targets a weighted median</span>', nc)
+        self.assertNotIn("Earlier wordings", self.draw(doc=doc))     # under no claim of this entry
+
     def test_the_pop_up_holds_the_name_the_statement_and_the_link(self):
         for view in ("write-up", "record"):
             html = self.draw(view)
