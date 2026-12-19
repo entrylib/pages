@@ -30,6 +30,14 @@ both for a file of any version: a file of v0.46 or earlier has one `paper` objec
                   `converted_from.corrections` or `published_as.corrections`, an observation's unit, a claim's role,
                   planning and limitations, the exploration's counts); a file of an earlier version, copied as it is
 
+and, optionally (a format of claimset < 0.51 lacks them; a table then has no columns that hold parts):
+
+    column_parts(table) -> {column index: (index of its value column or None, field)}   the columns of a table that
+                  hold a part of an observation (claimset §3.4, `field`, from v0.51: an interval's bound, `n`, an
+                  uncertainty), each with the column whose value it is a part of
+    part(field, value column) -> str    such a column's part in words, as the reading view writes it: `95% confidence
+                  interval, lower`, `n`, `se`
+
 The page code reads files as v0.47 wrote them, so every drawing reads the claimset through `derived` (below): once per
 drawing, since each entry point passes its result on, and that result is never derived again. A caller that draws
 several parts of one page (the portal: `entry_page.render`, `_writeup_body`, `not_claimed`) may pass `derived(doc)` to
@@ -178,6 +186,27 @@ def entry_of(doc):
         e = f.entry_of(doc)
         return e if isinstance(e, dict) else {}
     return _by_hand(doc, "entry")
+
+
+# ---------- the parts of an observation in a table's columns ----------
+
+def column_parts(t):
+    """{index of a column holding a part of an observation: (index of its value column or None, field)} (claimset
+    §3.4, from v0.51): the format's `column_parts`, or {} when it lacks one (claimset < 0.51, whose tables hold no
+    parts)."""
+    f = _given()
+    fn = getattr(f, "column_parts", None) if f is not None else None
+    if not callable(fn) or not isinstance(t, dict):
+        return {}
+    out = fn(t)
+    return out if isinstance(out, dict) else {}
+
+
+def part(field, value_column):
+    """A part column's part in words: the format's `part`, or the field as written."""
+    f = _given()
+    fn = getattr(f, "part", None) if f is not None else None
+    return fn(field, value_column) if callable(fn) else str(field)
 
 
 # ---------- the values a file of v0.48 or later writes once ----------

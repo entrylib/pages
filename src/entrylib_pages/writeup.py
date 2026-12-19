@@ -30,6 +30,7 @@ from .page import esc
 SEGMENT = re.compile(r"\$\$.+?\$\$|\$[^$\s][^$]*?\$|\\\(.+?\\\)|\[\[[^\]]+\]\]|`[^`]+`|"
                      + pageview.GLOBAL_ID.pattern, re.S)
 CLAIM_REF = re.compile(r"\bC\d+\b")
+COLUMN = re.compile(r"c[1-9]\d*")                         # a column of a table, in a reference (claimset v0.51)
 #: The mark of a statement's part, (a), (b), … (claimset §8 rule 11).
 PART = re.compile(r"(?:(?<=[\s:;.])|^)\(([a-h])\)\s")
 #: How a claim's support was named in its heading until pages 0.12, the first of its kinds that is listed here. The
@@ -120,7 +121,8 @@ class _View:
         if self.parts:
             self.shown = [cid for _t, cids in self.parts for cid in cids]
         self.assumed = [c["id"] for c in P.claims if P.is_assumption(c)]
-        self.galleries, self.panels, self.tables_shown = {}, [], set()
+        # what the page has shown so far: {a table, or a part of one: its anchor}; {a figure's ID: its anchor}
+        self.galleries, self.panels, self.tables_shown, self.figures_shown = {}, [], {}, {}
         # what the authors chose as the claimset's highlights (spec §3.1): marked where it stands, not listed apart
         self.key = set(_strs(study_of(doc).get("highlights")))
         self.introduced = []                                # the definitions shown so far, each before its first use
@@ -274,14 +276,23 @@ class _View:
         return sorted(hit, key=lambda a: order.get(id(a), len(order)))
 
     def figure_strip(self, shown, every, gid, href):
-        """At most SHOWN_FIGURES figures, each opening the set `every` in the viewer; the rest behind "View all"."""
+        """At most SHOWN_FIGURES figures, each opening the set `every` in the viewer; the rest behind "View all". A
+        figure the page has drawn already is not drawn again (design §7.4, *Each figure once*): a line says it is shown
+        above, linked to it."""
         if not shown:
             return ""
         self.gallery(gid, every)
-        shown = shown[:SHOWN_FIGURES]
-        many = " cs-figures-many" if len(shown) > 1 else ""
-        out = (f'<div class="cs-figures{many}">'
-               + "".join(self.figure(a, gid, every.index(a)) for a in shown) + "</div>")
+        before = [a for a in shown if a.get("id") in self.figures_shown]
+        shown = [a for a in shown if a.get("id") not in self.figures_shown][:SHOWN_FIGURES]
+        out = ""
+        if shown:
+            many = " cs-figures-many" if len(shown) > 1 else ""
+            out = (f'<div class="cs-figures{many}">'
+                   + "".join(self.figure(a, gid, every.index(a)) for a in shown) + "</div>")
+        if before:
+            links = ", ".join(f'<a href="#{esc(self.figures_shown[a["id"]])}">{esc(a["id"])}</a>' for a in before)
+            out += (f'<p class="pv-more">{"Figures" if len(before) > 1 else "Figure"} {links}: '
+                    f'shown above.</p>')
         if len(every) > len(shown):
             out += (f'<p class="pv-more"><a href="{esc(href)}" data-gallery="{esc(gid)}" '
                     f'data-i="0">View all {len(every)} figures</a></p>')
@@ -300,14 +311,16 @@ class _View:
 
     def figure(self, a, gid, i):
         src = self.P.image_src(a)
-        return (f'<figure class="cs-figure"><a href="{esc(src)}" data-gallery="{esc(gid)}" data-i="{i}">'
+        anchor = self.figures_shown.setdefault(a["id"], f"fig-{a['id']}")
+        return (f'<figure class="cs-figure" id="{esc(anchor)}"><a href="{esc(src)}" data-gallery="{esc(gid)}" '
+                f'data-i="{i}">'
                 f'<img src="{esc(src)}" alt="{esc(pageview._first_sentence(a.get("description") or ""))}" '
                 f'loading="lazy"></a><figcaption>{self.caption(a)}</figcaption></figure>')
 
     def rows(self, e, t, only):
         """A table with the rows named in `only` alone, without IDs of its own (it may stand twice in a page)."""
         P, eid = self.P, e["id"]
-        head = [P.term(x) for x in t.get("row_labels") or []] + [P.column(c) for c in t.get("columns") or []]
+        head = [P.term(x) for x in t.get("row_labels") or []] + pageview.column_heads(P, t)
         body = []
         for r in _dicts(t.get("rows")):
             if f"{eid}.{t.get('id')}.{r.get('id')}" in only:
@@ -323,6 +336,8 @@ class _View:
         rows = set()
         for ref in named:
             parts = ref.split(".")
+            if len(parts) == 3 and COLUMN.fullmatch(parts[2]):   # a column (claimset v0.51): its table's rows
+                ref, parts = ".".join(parts[:2]), parts[:2]
             if len(parts) == 3:
                 rows.add(ref)
             elif len(parts) == 2:
@@ -331,6 +346,79 @@ class _View:
                     own = [x for x in cited if x.startswith(ref + ".")]
                     rows |= set(own or [f"{ref}.{r.get('id')}" for r in _dicts(t.get("rows"))])
         return rows
+
+    def table_part(self, e, t, cited):
+        """What a support entry cites of a table (design §7.4, *What a claim cites of a table*): (row IDs, column
+        indices), each None for all of them. The rows it names, and the columns it names (claimset v0.51, `E2.T1.c3`)
+        with the columns that hold their parts (an interval's bounds, `n`, an uncertainty); the whole table when it
+        names the table, or names nothing of it that the table has."""
+        key = f"{e['id']}.{t.get('id')}"
+        if key in cited:
+            return None, None
+        ids = [r.get("id") for r in _dicts(t.get("rows"))]
+        n = len(t.get("columns") or []) if isinstance(t.get("columns"), list) else 0
+        rows, cols = set(), set()
+        for x in cited:
+            head, _, last = x.rpartition(".")
+            if head != key:
+                continue
+            if COLUMN.fullmatch(last) and int(last[1:]) <= n:
+                cols.add(int(last[1:]) - 1)
+            elif last in ids:
+                rows.add(last)
+        for j, (k, _field) in pageview.column_parts(t).items():
+            if k in cols:
+                cols.add(j)
+        rows = None if not rows or len(rows) == len(ids) else rows
+        cols = None if not cols or len(cols) == n else cols
+        return rows, cols
+
+    def cited_table(self, c, e, t, cited):
+        """A table a support entry cites: the rows and columns it cites, with a line that leads to the whole table in
+        the record, or the whole table; "shown above" where the page shows it already (whole, or that part)."""
+        P, eid = self.P, e["id"]
+        key = f"{eid}.{t.get('id')}"
+        main = pageview.main_evidence(c) == eid       # open only when small and of the claim's main evidence (§7.4)
+        in_file = not isinstance(t.get("rows"), list)
+        rows, cols = (None, None) if in_file else self.table_part(e, t, cited)
+        if rows is None and cols is None:
+            if key in self.tables_shown:
+                return f'<p class="pv-more">Table {esc(key)}: <a href="#{esc(key)}">shown above</a>.</p>'
+            self.tables_shown[key] = key
+            return pageview._table(P, eid, t, main=main)
+        line = self.part_line(t, rows, cols)
+        part = (key, frozenset(rows or ()), frozenset(cols or ()))
+        if key in self.tables_shown or part in self.tables_shown:
+            anchor = self.tables_shown.get(key) or self.tables_shown[part]
+            return (f'<p class="pv-more">Table {esc(key)}, {line[:1].lower() + line[1:]}: '
+                    f'<a href="#{esc(anchor)}">shown above</a>.</p>')
+        anchor = f"{key}-part{sum(1 for k in self.tables_shown if isinstance(k, tuple) and k[0] == key) + 1}"
+        self.tables_shown[part] = anchor
+        ordered = None if rows is None else [r.get("id") for r in _dicts(t.get("rows")) if r.get("id") in rows]
+        return (pageview._table(P, eid, t, main=main, rows=ordered, columns=cols, anchor=anchor)
+                + f'<p class="pv-more">{line}: <a href="{esc(self.record)}#{esc(key)}">the whole table in the '
+                  f'record</a>.</p>')
+
+    @staticmethod
+    def part_line(t, rows, cols):
+        """"Rows r2–r3 of 12 and 2 columns of 9": what part of a table is shown."""
+        ids = [r.get("id") for r in _dicts(t.get("rows"))]
+        out = []
+        if rows is not None:
+            runs, run = [], []
+            for i, rid in enumerate(ids):
+                if rid in rows and run and run[-1][0] == i - 1:
+                    run.append((i, rid))
+                elif rid in rows:
+                    run = [(i, rid)]
+                    runs.append(run)
+            shown = ", ".join(str(r[0][1]) if len(r) == 1 else f"{r[0][1]}–{r[-1][1]}" for r in runs)
+            out.append(f'{"Row" if len(rows) == 1 else "Rows"} {esc(shown)} of {len(ids)}')
+        if cols is not None:
+            n = len(t.get("columns") or [])
+            out.append(f'{len(cols)} column{"" if len(cols) == 1 else "s"} of {n}')
+        line = " and ".join(out)
+        return line[:1].upper() + line[1:]
 
     # ---------- what supports a claim ----------
     def proof_block(self, e):
@@ -386,13 +474,7 @@ class _View:
                        + "</ul>")
         for t in _dicts(e.get("tables")):
             if t.get("id") in wanted:
-                key = f"{eid}.{t.get('id')}"
-                if key in self.tables_shown:
-                    out.append(f'<p class="pv-more">Table {esc(key)}: <a href="#{esc(key)}">shown above</a>.</p>')
-                else:
-                    self.tables_shown.add(key)
-                    # open only when small and of the claim's main evidence (design §7.4, *Tables*)
-                    out.append(pageview._table(P, eid, t, main=pageview.main_evidence(c) == eid))
+                out.append(self.cited_table(c, e, t, cited))
         out.append(f'<p class="pv-more">Everything recorded for this evidence: '
                    f'<a href="{esc(self.record)}#{esc(eid)}">{esc(eid)} in the record</a>.</p>')
         return '<div class="pv-ev">' + "".join(out) + "</div>"

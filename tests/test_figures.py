@@ -50,7 +50,7 @@ class TestCitedFigures(unittest.TestCase):
         return re.search(r'<article class="pv-claim" id="%s".*?</article>' % cid, html, re.S).group(0)
 
     def shown(self, block):
-        return re.findall(r'<figure class="cs-figure"><a href="files/figures/([^"]+)\.png"', block)
+        return re.findall(r'<figure class="cs-figure"[^>]*><a href="files/figures/([^"]+)\.png"', block)
 
     def test_beside_a_proof_the_figure_its_support_names(self):
         block = self.block(doc_with([{"kind": "formal_proof", "evidence": "E9"},
