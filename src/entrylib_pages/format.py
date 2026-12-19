@@ -38,6 +38,11 @@ and, optionally (a format of claimset < 0.51 lacks them; a table then has no col
     part(field, value column) -> str    such a column's part in words, as the reading view writes it: `95% confidence
                   interval, lower`, `n`, `se`
 
+and, optionally (a format of claimset < 0.51 lacks it; the page then reads the claim's review block as written):
+
+    contested_by(doc, claim) -> [{reference, note, locator, extracts}]   the works that oppose a claim (the review
+                  extension's `contested_by`; `locator` and `extracts`, its quoted passages, from review 0.3)
+
 The page code reads files as v0.47 wrote them, so every drawing reads the claimset through `derived` (below): once per
 drawing, since each entry point passes its result on, and that result is never derived again. A caller that draws
 several parts of one page (the portal: `entry_page.render`, `_writeup_body`, `not_claimed`) may pass `derived(doc)` to
@@ -207,6 +212,23 @@ def part(field, value_column):
     f = _given()
     fn = getattr(f, "part", None) if f is not None else None
     return fn(field, value_column) if callable(fn) else str(field)
+
+
+# ---------- the works that oppose a claim ----------
+
+def contested_by(doc, c):
+    """The works that state the opposite of a claim or qualify it (the review extension's `contested_by`: [{reference,
+    note, locator, extracts}], `locator` and `extracts` from review 0.3): the format's `contested_by`, or the claim's
+    block as written when it lacks one (claimset < 0.51). Only entries that are objects; [] when there are none."""
+    f = _given()
+    fn = getattr(f, "contested_by", None) if f is not None else None
+    if callable(fn):
+        out = fn(doc, c)
+    else:
+        ext = c.get("ext") if isinstance(c, dict) else None
+        review = ext.get("review") if isinstance(ext, dict) else None
+        out = review.get("contested_by") if isinstance(review, dict) else None
+    return [x for x in out if isinstance(x, dict)] if isinstance(out, list) else []
 
 
 # ---------- the values a file of v0.48 or later writes once ----------

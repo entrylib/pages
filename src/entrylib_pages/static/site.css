@@ -992,6 +992,7 @@ dialog.peek.cited .pv-statement { margin: 14px 0; }
 .pv-thumb img { display: block; width: 100%; height: auto; }
 .pv-remarks { font-size: 16px; }
 .pv-remarks ul { margin: 0; padding-left: 1.1em; display: flex; flex-direction: column; gap: 5px; }
+.pv-quote { margin: 4px 0 0; padding-left: 12px; border-left: 3px solid var(--rule); color: var(--muted); }
 .pv-rel { font-weight: 600; }
 .pv-record { font-size: 15px; color: var(--muted); }
 .pv-record > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; cursor: pointer; list-style: none; }
