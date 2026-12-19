@@ -265,7 +265,7 @@ class TestPreview(unittest.TestCase):
         sp["artefacts"] = ["A9"]
         html = entrylib_pages.preview_html(doc, fmt=self.fmt)
         block = re.search(r'<article class="pv-claim" id="%s".*?</article>' % claim["id"], html, re.S).group(0)
-        shown = re.findall(r'<figure class="cs-figure"><a href="([^"]+)"', block)
+        shown = re.findall(r'<figure class="cs-figure"[^>]*><a href="([^"]+)"', block)
         self.assertEqual(shown, ["files/figures/named.png"])           # named in the support: that one
 
     def test_a_note_under_the_bar(self):

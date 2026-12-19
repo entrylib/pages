@@ -34,9 +34,11 @@ import json
 import re
 
 from .format import DIGITS
+from .format import column_parts
 from .format import derived
 from .format import entry_of as fmt_entry_of
 from .format import interval as _interval
+from .format import part as _part
 from .format import number as _num
 from .format import statistic as _statistic
 from .format import statistic_note as _stat_note
@@ -1702,29 +1704,50 @@ def _file_table(P, eid, t, head, caption):
             f'<p class="cs-links">{where}</p></div>')
 
 
-def _table(P, eid, t, main=None):
-    """An evidence table. It starts closed (a <details> whose line names it and its size), except a small table of
-    the main evidence of the claim shown: `main` says whether `eid` is that evidence (by default, whether it is the
-    main evidence of a claim the page shows, P.main). A table whose rows are in a file links to the file."""
-    cols = [P.column(c) for c in t.get("columns") or []]
+def column_heads(P, t):
+    """The headers of a table's columns: each column's variable, conditions and statistic, then, for a column that
+    holds a part of an observation (claimset §3.4, `field`, from v0.51), that part in words ("mean, 95% confidence
+    interval, lower"), then its unit."""
+    columns = t.get("columns") or []
+    cols = [P.column(c) for c in columns]
+    for j, (k, field) in column_parts(t).items():
+        if isinstance(j, int) and 0 <= j < len(cols):
+            value_column = columns[k] if isinstance(k, int) and 0 <= k < len(columns) else None
+            cols[j] += esc(", " + _part(field, value_column))
     units = t.get("units")
     if isinstance(units, list):
         cols = [f"{c} ({esc(u)})" if u else c for c, u in zip(cols, units, strict=False)]
-    head = ["Row"] + [P.term(x) for x in t.get("row_labels") or []] + cols
+    return cols
+
+
+def _table(P, eid, t, main=None, rows=None, columns=None, anchor=None):
+    """An evidence table. It starts closed (a <details> whose line names it and its size), except a small table of
+    the main evidence of the claim shown: `main` says whether `eid` is that evidence (by default, whether it is the
+    main evidence of a claim the page shows, P.main). A table whose rows are in a file links to the file.
+
+    A part of the table (design §7.4, *What a claim cites of a table*): `rows`, the IDs of the rows shown, and
+    `columns`, the indices of the columns shown, in the table's order; the part has the ID `anchor`, and its rows
+    none of their own (the write-up may show two parts of one table)."""
+    cols = column_heads(P, t)
+    keep = [k for k in range(len(cols)) if columns is None or k in columns]
+    head = ["Row"] + [P.term(x) for x in t.get("row_labels") or []] + [cols[k] for k in keep]
     caption = (f"{esc(eid)}.{esc(t.get('id'))} · {P.text(t.get('description', ''))}"
                + (f" {P.conditions(t.get('conditions'))}" if t.get("conditions") else ""))
     if not isinstance(t.get("rows"), list) and isinstance(t.get("rows_file"), str):
         return _file_table(P, eid, t, head[1:], caption)
+    sliced = rows is not None or columns is not None
+    wanted = rows
     rows = []
-    all_rows = [r for r in t.get("rows") or [] if isinstance(r, dict)]
+    all_rows = [r for r in t.get("rows") or [] if isinstance(r, dict) and (wanted is None or r.get("id") in wanted)]
     long = len(all_rows) > LONG_TABLE
     for i, r in enumerate(all_rows):
         if isinstance(r, dict):
             labels = [P.term(x) for x in r.get("label") or []]
             vals = r.get("values") or []
+            vals = [vals[k] for k in keep if k < len(vals)] if isinstance(vals, list) else []
             rid = f"{eid}.{t.get('id', '')}.{r.get('id', '')}"
             more = ' class="cs-more"' if long and i >= SHOWN_ROWS and rid not in P.cited_rows else ""
-            rows.append(f'<tr id="{esc(rid)}"{more}>'
+            rows.append((f"<tr{more}>" if sliced else f'<tr id="{esc(rid)}"{more}>')
                         + f'<th scope="row">{esc(r.get("id", ""))}{esc(_stat_note(r))}</th>'
                         + "".join(f"<td>{x}</td>" for x in labels)
                         + "".join(_cell(P, v) for v in vals) + "</tr>")
@@ -1734,12 +1757,13 @@ def _table(P, eid, t, main=None):
         toggle = (f'<button type="button" class="button-quiet cs-rows-toggle" hidden '
                   f'data-all="Show all {len(all_rows)} rows" data-fewer="Show fewer rows">Show all {len(all_rows)} rows'
                   f'</button>')
-    table = (f'<div class="{cls}" id="{esc(eid)}.{esc(t.get("id", ""))}"><table><caption>{caption}</caption>'
+    tid = anchor if anchor is not None else f'{eid}.{t.get("id", "")}'
+    table = (f'<div class="{cls}" id="{esc(tid)}"><table><caption>{caption}</caption>'
              "<thead><tr>" + "".join(f'<th scope="col">{h}</th>' for h in head) + "</tr></thead>"
              "<tbody>" + "".join(rows) + f"</tbody></table>{toggle}</div>")
     if (eid in P.main if main is None else main) and len(all_rows) < SMALL_TABLE:
         return table
-    size = f"{_plural(len(all_rows), 'row')} × {_plural(len(t.get('columns') or []), 'column')}"
+    size = f"{_plural(len(all_rows), 'row')} × {_plural(len(keep), 'column')}"
     return (f'<details class="cs-table-fold"><summary>{caption} <span class="cs-size">({size})</span></summary>'
             f"{table}</details>")
 
