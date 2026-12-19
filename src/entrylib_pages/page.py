@@ -35,6 +35,7 @@ import re
 
 from .format import DIGITS
 from .format import column_parts
+from .format import contested_by as fmt_contested_by
 from .format import derived
 from .format import entry_of as fmt_entry_of
 from .format import interval as _interval
@@ -1116,10 +1117,13 @@ TAGS = {
     "argument": ("argument", "plan",
                  "This claim rests on the researchers' reasoning from their evidence: an interpretation, not a "
                  "measurement or a proof.", "Read the argument"),
+    "choice": ("choice", "plan",
+               "This claim states a choice of design the researchers made over the alternatives they list, resting "
+               "on the published work, claims and proofs it cites. The study does not test it.", "Why this choice"),
     "unstated": ("unstated", "none",
                  "The study does not say whether this claim rests on a plan made before seeing the results.", None),
 }
-TAG_ORDER = ("test", "measurement", "deviations", "exploratory", "proof", "argument", "unstated")
+TAG_ORDER = ("test", "measurement", "deviations", "exploratory", "proof", "argument", "choice", "unstated")
 #: A panel's title, where it says more than the tag's word; otherwise the word, capitalised as a heading. Tags are
 #: written in lower case, as the write-up's other tags are ("key claim", "evidence").
 TAG_TITLES = {"deviations": "Confirmatory, with deviations"}
@@ -1134,6 +1138,8 @@ SCRUTINY = {
     "checked": ("checked", "A reviewer went through all of it and confirmed it.", "All checks"),
     "unchecked": ("unchecked", "No reviewer has confirmed all of it yet.", "All checks"),
     "disputed": ("disputed", "A reviewer found a problem in it that has not been resolved.", "All checks"),
+    "contested": ("contested", "Published work the researchers cite argues against this choice; they quote it.",
+                  "What opposes it"),
 }
 OUTCOMES = {"supported": "supported", "not_supported": "refuted", "inconclusive": "inconclusive"}
 VERIFICATION = {"machine_checked": "checked", "peer_checked": "checked", "agent_checked": "checked",
@@ -1150,7 +1156,8 @@ def _assumption(c):
 
 def tag_of(c):
     """A claim's level-1 tag, a key of TAGS, for a file of any version: *Proof* for a formal claim, *Argument* for an
-    interpretive one without a test or an estimate, the others from its `planning`. *Unstated* for any other claim
+    interpretive one without a test or an estimate, *Choice* for a prescriptive one (claimset v0.51), the others from
+    its `planning`. *Unstated* for any other claim
     that gives no planning (from v0.48 the platform derives every claim's planning, so only an older file has one);
     None for an assumption."""
     if not isinstance(c, dict) or _assumption(c):
@@ -1160,6 +1167,8 @@ def tag_of(c):
         return "proof"
     if c.get("type") == "interpretive" and p not in PLANNED:
         return "argument"
+    if c.get("type") == "prescriptive":
+        return "choice"
     key = {"confirmatory": "test", "confirmatory_with_deviations": "deviations", "planned_estimate": "measurement",
            "exploratory": "exploratory"}.get(p)
     if key:
@@ -1169,7 +1178,8 @@ def tag_of(c):
 
 def scrutiny_of(c):
     """A claim's level-2 tag, a key of SCRUTINY, or None: a test's outcome (`hypothesis.outcome`); a proof's or an
-    argument's checks (`verification`, which a file before v0.50 does not give for an argument). None after any other
+    argument's checks (`verification`, which a file before v0.50 does not give for an argument); *contested* after a
+    choice that works oppose (`contested_by`). None after any other
     level-1 tag: an exploratory claim shows no outcome, even when it records one."""
     key = tag_of(c)
     if key in ("test", "deviations"):
@@ -1177,6 +1187,8 @@ def scrutiny_of(c):
         return OUTCOMES.get(h.get("outcome")) if isinstance(h, dict) else None
     if key in ("proof", "argument"):
         return VERIFICATION.get(c.get("verification"))
+    if key == "choice":
+        return "contested" if fmt_contested_by(None, c) else None
     return None
 
 
@@ -1241,6 +1253,12 @@ def tag_fact(P, c, key):
     if key == "deviations":
         n = len(_deviations(P, c))
         return f"{n} deviation{'' if n == 1 else 's'} from the plan." if n else ""
+    if key == "choice":
+        n = len([a for a in c.get("alternatives") or [] if isinstance(a, dict)])
+        return f"Chosen over {n} alternative{'' if n == 1 else 's'}." if n else ""
+    if key == "contested":
+        n = len({_s(x.get("reference")) for x in fmt_contested_by(None, c)})
+        return f"Opposed by {n} work{'' if n == 1 else 's'}." if n else ""
     if key in ("checked", "disputed"):
         names = _reviewers(P, c, key)
         return f"{'Confirmed' if key == 'checked' else 'Disputed'} by {_joined(names)}." if names else ""
@@ -1384,6 +1402,16 @@ def _claim(P, c, principal=False):
                   else _target(rel.get("target"), rel.get("id_type")))
         rels.append(f'<span class="k">{esc(str(rel.get("type", "")).replace("_", " ").capitalize())}:</span> {target}')
     links += rels
+    alts = [a for a in c.get("alternatives") or [] if isinstance(a, dict)]
+    if alts:                                    # the options a choice was made over (claimset v0.51)
+        links.append('<span class="k">Chosen over:</span> ' + "; ".join(
+            f"{P.text(_s(a.get('option')))} ({P.text(_s(a.get('reason')))})" for a in alts))
+    for x in fmt_contested_by(P.doc, c):        # the works that oppose it (review extension)
+        where = P.ref(x["reference"], x.get("locator")) if isinstance(x.get("reference"), str) else ""
+        said = [P.text(_s(x["note"]))] if isinstance(x.get("note"), str) else []
+        said += [f"“{esc(_s(q.get('exact') or q.get('text')))}”" for q in x.get("extracts") or []
+                 if isinstance(q, dict) and (q.get("exact") or q.get("text"))]
+        links.append(f'<span class="k">Contested by:</span> {where}' + (f" {' '.join(said)}" if said else ""))
     if c.get("warrant"):
         links.append('<span class="k">Warrant:</span> ' + P.ids([c["warrant"]]))
     if c.get("verification"):

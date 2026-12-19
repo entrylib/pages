@@ -684,6 +684,28 @@ class _View:
             return NUMERICAL_CHECK
         return "Claim"
 
+    def choice(self, c):
+        """Under a choice (claimset v0.51, `prescriptive`): the options it was made over, each with why, and the works
+        that oppose it, with the passages they quote (design §7.4, *Tags*: *contested* leads here)."""
+        out = []
+        alts = _dicts(c.get("alternatives"))
+        if alts:
+            items = "".join(f'<li><span class="pv-rel">{self.text(pageview._s(a.get("option")))}.</span> '
+                            f'{self.text(pageview._s(a.get("reason")))}</li>' for a in alts)
+            out.append(f'<div class="pv-remarks"><p class="pv-label">Chosen over</p><ul>{items}</ul></div>')
+        items = []
+        for x in pageview.fmt_contested_by(self.doc, c):
+            rid = x.get("reference")
+            where = self.P.ref(rid, x.get("locator")) if isinstance(rid, str) and rid in self.refs else ""
+            note = self.text(x["note"]) if isinstance(x.get("note"), str) else ""
+            quotes = "".join(f'<blockquote class="pv-quote">{esc(pageview._s(q.get("exact") or q.get("text")))}'
+                             f'</blockquote>' for q in _dicts(x.get("extracts")) if q.get("exact") or q.get("text"))
+            items.append(f'<li><span class="pv-rel">{where}.</span> {note}{quotes}</li>')
+        if items:
+            out.append(f'<div class="pv-remarks" id="opposed-{esc(c["id"])}"><p class="pv-label">Opposed by</p>'
+                       f'<ul>{"".join(items)}</ul></div>')
+        return "".join(out)
+
     # ---------- a claim ----------
     def claim(self, c):
         cid = c["id"]
@@ -716,7 +738,7 @@ class _View:
         # the claim itself, its proof or evidence, earlier work, the record
         return (f'<article class="pv-claim" id="{esc(cid)}">{head}{self.terms_block(c)}{self.assumes_line(c)}'
                 f'{plain}{self.statement(c.get("statement"))}{pageview._corrected(self.P, cid)}'
-                f'{self.support(c)}{self.beside(c)}{self.remarks(c)}'
+                f'{self.support(c)}{self.choice(c)}{self.beside(c)}{self.remarks(c)}'
                 # the earlier wordings and merged hypotheses that went into it, folded (design §7.6, *Not claimed*)
                 f'{pageview.earlier_block(self.P.not_claimed, cid, self.P.text, self.P.lab_record, self.P.hypotheses)}'
                 f'{self.record_fold(c)}</article>')
