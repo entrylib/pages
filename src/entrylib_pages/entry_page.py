@@ -174,7 +174,35 @@ ICON = {
 ORCID_ID = re.compile(r"\d{4}-\d{4}-\d{4}-\d{3}[\dX]")
 
 
-def person(c, where, models=None):
+#: How the header marks a person an entry names, by what they said of it on the site (design §4.5, *People named*).
+NAMED_TITLES = {None: "Named by the responsible researcher; not yet confirmed by this person",
+                "confirmed": "Confirmed taking part", "declined": "Says they did not take part"}
+
+
+def _said(c, named, shown):
+    """`shown` (a person's markup) marked by what they said of the entry, when the site gives `named` ({orcid:
+    {"state", "credit_roles", "note"}}): grey until they answer, a tick and their roles and note on hover once they
+    confirm, and a note in words when they say they did not take part. Without `named` (claimset preview), unchanged;
+    a person without an ORCID iD cannot answer and is not marked."""
+    orcid = c.get("orcid") if isinstance(c.get("orcid"), str) else None
+    if named is None or orcid is None or c.get("type") == "agent":
+        return shown
+    said = named.get(orcid) if isinstance(named.get(orcid), dict) else {}
+    state = said.get("state") if said.get("state") in ("confirmed", "declined") else None
+    title = NAMED_TITLES[state]
+    if state == "confirmed":
+        roles = [r for r in said.get("credit_roles") or [] if isinstance(r, str)]
+        if roles:
+            title += ", as " + ", ".join(pageview.CREDIT_NAMES.get(r, r) for r in roles)
+        if isinstance(said.get("note"), str) and said["note"].strip():
+            title += ". " + said["note"].strip()
+    cls = {None: "named-unconfirmed", "confirmed": "named-confirmed", "declined": "named-declined"}[state]
+    mark = ('<span class="named-mark" aria-hidden="true">\u2713</span>' if state == "confirmed" else
+            ' <span class="cs-label">· says they did not take part</span>' if state == "declined" else "")
+    return f'<span class="{cls}" title="{esc(title)}">{shown}{mark}</span>'
+
+
+def person(c, where, models=None, named=None):
     """How a person or agent is shown in a claimset's header (claimset's render_parts `person`, design §7.4): a
     guarantor by name, linked to their page on EntryLib, with their ORCID link; an author with an icon, a robot for
     an agent (named with its model, pageview.agent_name, and its label) and a person for a human. Everything from
@@ -195,7 +223,7 @@ def person(c, where, models=None):
                 + (f' <span class="cs-label">· {esc(label.strip())}</span>' if label else "")
                 + (f' <span class="cs-label">in {esc(ran)}</span>' if ran and where == "credit" else "")
                 + "</span>")
-    return f'<span class="who">{ICON["human"]}{name}{ident}</span>'
+    return _said(c, named, f'<span class="who">{ICON["human"]}{name}{ident}</span>')
 
 
 def _agents(agents, models=None):
@@ -219,7 +247,7 @@ def _agents(agents, models=None):
     return out
 
 
-def byline(role, people, models=None):
+def byline(role, people, models=None, named=None):
     """The header's lines of people (claimset's render_parts `byline`, design §7.4): the guarantor as the responsible
     researcher, then people as authors and AI agents as what the claimset was written with. A converted claimset's
     source authors keep the package's line."""
@@ -228,7 +256,7 @@ def byline(role, people, models=None):
     if role == "authors":
         humans = [c for c in people if c.get("type") != "agent"]
         agents = [c for c in people if c.get("type") == "agent"]
-        lines = ([f'<span class="byline-part">Authors: {", ".join(person(c, "author", models) for c in humans)}'
+        lines = ([f'<span class="byline-part">Authors: {", ".join(person(c, "author", models, named) for c in humans)}'
                   '</span>']
                  if humans else [])
         if agents:
@@ -238,14 +266,16 @@ def byline(role, people, models=None):
     return None
 
 
-def render(doc, file_url=None, ref_text=None, scores=None, pages=(), claim=None, cited=None):
+def render(doc, file_url=None, ref_text=None, scores=None, pages=(), claim=None, cited=None, named=None):
     """The claimset package's page view of `doc`, with the site's choices: how numbers are written, how people are
     shown, how references given by DOI are written out, what marks a claim (its score and dots, and its novelty,
     design §7.6) and which claims link to a page of their own (`pages`, the current version's principal claims,
     design §7.8). `claim`: the one claim a claim's page shows, whose main evidence keeps its small tables open
     (design §7.4, *Tables*). `cited`: what the site knows of the entries the claimset cites claims and definitions
     from, by target ({"latest": 7}, {"status": "retracted"}; design §7.4, *Cited claims and definitions*). `doc` is
-    read with the values a file of v0.48 or later writes once (format.derived), as every entry point here reads it."""
+    read with the values a file of v0.48 or later writes once (format.derived), as every entry point here reads it.
+    `named`: what the people the entry names said of it on the site, {orcid: {"state", "credit_roles", "note"}}
+    (design §4.5, *People named*); given, each person but the guarantor is marked by it (_said)."""
     doc = fmt.derived(doc)
     key = refs.url_key(fmt.entry_of(doc).get("id"))
     extra = {"ref_text": ref_text} if ref_text else {}
@@ -254,10 +284,10 @@ def render(doc, file_url=None, ref_text=None, scores=None, pages=(), claim=None,
     if claim is not None:
         extra["claim"] = claim
     return pageview.render_parts(doc, file_url=file_url, number=number,
-                                 person=lambda c, where: person(c, where, doc.get("models")),
+                                 person=lambda c, where: person(c, where, doc.get("models"), named),
                                  marker=score_html.marker(scores),
                                  claim_url=lambda cid: f"/p/{key}/{cid}" if cid in pages else None,
-                                 byline=lambda role, people: byline(role, people, doc.get("models")),
+                                 byline=lambda role, people: byline(role, people, doc.get("models"), named),
                                  **extra)
 
 
