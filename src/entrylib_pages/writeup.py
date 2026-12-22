@@ -248,9 +248,10 @@ class _View:
 
     # ---------- figures and tables ----------
     def figures(self, e, named=None):
-        """The figures of an evidence object that can be shown; with `named` (references to its observations), those
-        whose `shows` names one of them or its table."""
-        figs = [a for a in self.P.figures_of(e) if self.P.image_src(a)]
+        """The figures of an evidence object, those without an image to show included (drawn as their caption and a
+        link, `figure`); with `named` (references to its observations), those whose `shows` names one of them or its
+        table."""
+        figs = list(self.P.figures_of(e))
         if named:
             wanted = set(named) | {".".join(x.split(".")[:2]) for x in named if x.count(".") == 2}
             figs = [a for a in figs if wanted & set(_strs(a.get("shows")))]
@@ -287,15 +288,17 @@ class _View:
         out = ""
         if shown:
             many = " cs-figures-many" if len(shown) > 1 else ""
+            imgs = self.images(every)
             out = (f'<div class="cs-figures{many}">'
-                   + "".join(self.figure(a, gid, every.index(a)) for a in shown) + "</div>")
+                   + "".join(self.figure(a, gid, imgs.index(a) if a in imgs else 0) for a in shown) + "</div>")
         if before:
             links = ", ".join(f'<a href="#{esc(self.figures_shown[a["id"]])}">{esc(a["id"])}</a>' for a in before)
             out += (f'<p class="pv-more">{"Figures" if len(before) > 1 else "Figure"} {links}: '
                     f'shown above.</p>')
-        if len(every) > len(shown):
+        imgs = self.images(every)
+        if len(imgs) > len(self.images(shown)) and len(every) > len(shown):
             out += (f'<p class="pv-more"><a href="{esc(href)}" data-gallery="{esc(gid)}" '
-                    f'data-i="0">View all {len(every)} figures</a></p>')
+                    f'data-i="0">View all {len(imgs)} figures</a></p>')
         return out
 
     def caption(self, a):
@@ -303,15 +306,30 @@ class _View:
                 f'{self.text(a.get("description") or a.get("uri") or a["id"])}')
 
     def gallery(self, gid, figs):
-        """The figures a viewer steps through, written once in the page; the id of the set."""
+        """The figures a viewer steps through, written once in the page; the id of the set. Only those with an image
+        (`images`)."""
+        figs = self.images(figs)
         if gid not in self.galleries:
             self.galleries[gid] = ('<ol class="pv-gallery" id="' + esc(gid) + '" hidden>' + "".join(
                 f'<li data-src="{esc(self.P.image_src(a))}">{self.caption(a)}</li>' for a in figs) + "</ol>")
         return gid
 
+    def images(self, figs):
+        """The figures among `figs` that have an image to show."""
+        return [a for a in figs if self.P.image_src(a)]
+
     def figure(self, a, gid, i):
+        """A figure with its caption, opening the viewer at `i`. Without an image to show (its file is not one the
+        site can show, or not stored with the claimset), its caption, and a link to its file when it has one: never
+        dropped, so a missing image is seen, not hidden."""
         src = self.P.image_src(a)
         anchor = self.figures_shown.setdefault(a["id"], f"fig-{a['id']}")
+        if not src:
+            uri = a.get("uri")
+            link = (f' (<a href="{esc(uri)}">open the file</a>)'
+                    if isinstance(uri, str) and uri.startswith(("https://", "http://")) else "")
+            return (f'<figure class="cs-figure cs-figure-missing" id="{esc(anchor)}"><figcaption>'
+                    f'{self.caption(a)}{link}</figcaption></figure>')
         return (f'<figure class="cs-figure" id="{esc(anchor)}"><a href="{esc(src)}" data-gallery="{esc(gid)}" '
                 f'data-i="{i}">'
                 f'<img src="{esc(src)}" alt="{esc(pageview._first_sentence(a.get("description") or ""))}" '
@@ -538,7 +556,7 @@ class _View:
             sp = next((x for x in _dicts(by.get("support")) if first and x.get("evidence") == first), None) or next(
                 (x for x in _dicts(by.get("support")) if x.get("evidence") in self.evidence), None)
             e = self.evidence.get(sp["evidence"]) if sp else None
-            figs = self.figures(e, named) if e is not None and named else []
+            figs = self.images(self.figures(e, named)) if e is not None and named else []   # thumbnails
             rows = self.named_rows(e, named, _strs(sp.get("results"))) if e is not None and named else set()
             found = [x for x in _dicts(e.get("results")) if f"{e['id']}.{x.get('id')}" in named] if (
                 e is not None and named) else []                       # results recorded one by one, not in a table
