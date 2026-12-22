@@ -558,6 +558,8 @@ dialog.peek .cs-item, dialog.peek .cs-def { border: 0; }
 /* What a person an entry names said of it (design §4.5, People named): grey until they answer; a tick once they
    confirm (their roles and note on hover); words when they say they did not take part */
 .named-unconfirmed, .named-unconfirmed a { color: var(--muted); }
+/* A figure without an image the site can show: its caption and a link to its file, never dropped */
+.cs-figure-missing { border: 1px dashed var(--muted); padding: 0.5em 0.75em; }
 .named-mark { margin-left: 0.2em; color: var(--muted); font-size: 0.9em; }
 .named-declined .who { text-decoration: line-through; text-decoration-color: var(--muted); }
 

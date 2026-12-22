@@ -117,5 +117,21 @@ class TestCitedFigures(unittest.TestCase):
         self.assertEqual(re.findall(r"figures/(a\d+)\.png", gallery), ["a41", "a43"])
 
 
+class TestFigureWithoutImage(unittest.TestCase):
+    """A figure the site cannot show as an image (its file not stored with the claimset, or not an image) is drawn as
+    its caption and a link to its file, never dropped (portal design §7.4)."""
+
+    def test_its_caption_and_a_link(self):
+        doc = doc_with([{"kind": "empirical_quant", "evidence": "E8", "results": ["E8.T1"], "artefacts": ["A41"]}])
+        a41 = next(a for a in doc["artefacts"] if a["id"] == "A41")
+        a41["uri"] = "https://example.org/p/2026.000001/v1/files/figures/a41.png"
+        html = entrylib_pages.preview_html(doc, fmt=StandIn())
+        block = re.search(r'<article class="pv-claim" id="C9".*?</article>', html, re.S).group(0)
+        self.assertIn('class="cs-figure cs-figure-missing"', block)
+        self.assertIn('<span class="cs-id">A41</span> Figure', block)
+        self.assertIn(f'<a href="{a41["uri"]}">open the file</a>', block)
+        self.assertNotIn("<img", block.split("cs-figure-missing")[1].split("</figure>")[0])
+
+
 if __name__ == "__main__":
     unittest.main()
