@@ -673,7 +673,7 @@ class _View:
                          + (f", {esc(ch['extent'])}" if isinstance(ch.get("extent"), str) else "")
                          + f". {self.text(pageview._s(ch.get('notes') or ''))}{res}"))     # its formulae as formulae
         if isinstance(c.get("scope"), dict) and c["scope"]:
-            rows.append(("Scope", self.text(pageview._scope(c["scope"]))))        # its formulae as formulae
+            rows.append(("Scope", pageview._scope(c["scope"], self.P.term)))      # a definition's ID as its term
         lims = [x for x in _strs(c.get("limitations")) if x in self.P.by_id]
         if lims:
             rows.append(("Limitations", ", ".join(f'<a href="#{esc(x)}">{esc(x)}</a>' for x in lims)))

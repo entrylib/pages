@@ -1066,16 +1066,20 @@ def _support(P, c):
     return parts
 
 
-def _scope(sc):
-    """A claim's scope in words: "data: M4 yearly series; conditions: backcasting, smooth 1.3.0"."""
+def _scope(sc, term=None):
+    """A claim's scope in words: "data: M4 yearly series; conditions: backcasting, smooth 1.3.0". `term`: a page's
+    writer of one value as HTML (`Page.term`), by which an item that is a definition's ID is shown as its term (a
+    file of claimset v0.60 names a condition by its definition where it has one, §3.3.2); the result is then HTML.
+    Without it the result is text, the values as written."""
     if not isinstance(sc, dict):
         return ""
     out = []
     for k, v in sc.items():
         vals = v if isinstance(v, list) else [v]
-        vals = [_s(x) for x in vals if x not in (None, "")]
+        vals = [term(x) if term else _s(x) for x in vals if x not in (None, "")]
         if vals:
-            out.append(f"{SCOPE_WORDS.get(k, _words(k))}: " + ", ".join(vals))
+            key = SCOPE_WORDS.get(k, _words(k))
+            out.append(f"{esc(key) if term else key}: " + ", ".join(vals))
     return "; ".join(out)
 
 
@@ -1379,7 +1383,7 @@ def _claim(P, c, principal=False):
              f'<p class="cs-statement">{P.statement(c.get("statement", ""))}</p>' + _corrected(P, c.get("id"))]
     links = []
     if c.get("scope"):
-        links.append(f'<span class="k">Scope:</span> {P.text(_scope(c["scope"]))}')
+        links.append(f'<span class="k">Scope:</span> {_scope(c["scope"], P.term)}')
     sup = _support(P, c)
     if sup:
         links.append(" · ".join(sup))
