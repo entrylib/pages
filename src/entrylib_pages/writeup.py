@@ -301,6 +301,19 @@ class _View:
                     f'data-i="0">View all {len(imgs)} figures</a></p>')
         return out
 
+    def diagrams(self, oid):
+        """The diagrams that say they show the object `oid`, a definition, a claim or an evidence object (claimset
+        v0.60 §3.6: a figure of function `diagram` names in `shows` what it explains), in the file's order."""
+        return [a for a in self.P.artefacts if isinstance(a, dict) and a.get("kind") == "figure"
+                and a.get("function") == "diagram" and oid in _strs(a.get("shows"))]
+
+    def diagram_strip(self, oid):
+        """The diagrams of an object, drawn where the object is shown, each with its description as its caption
+        (design §7.4, *Diagrams*); "" when it has none. A diagram that explains several objects is drawn at the first
+        and named, with a link, at the others (*Each figure once*)."""
+        shown = self.diagrams(oid)
+        return self.figure_strip(shown, shown, f"gal-{oid}-diagrams", f"{self.record}#{oid}") if shown else ""
+
     def caption(self, a):
         return (f'<span class="cs-id">{esc(a["id"])}</span> '
                 f'{self.text(a.get("description") or a.get("uri") or a["id"])}')
@@ -481,6 +494,7 @@ class _View:
         strip = self.figure_strip(self.cited_figures(e, sp), self.figures(e), f"gal-{eid}", f"{self.record}#{eid}")
         if strip:
             out.append(strip)
+        out.append(self.diagram_strip(eid))             # a diagram of its procedure (claimset v0.60 §3.6)
         if e.get("estimate") is not None and not cited:
             out.append(f'<p>{esc(e.get("estimand", ""))} = {esc(pageview._num(e["estimate"]))} '
                        f'{esc(pageview._uncertainty(e.get("uncertainty")))} '
@@ -756,6 +770,7 @@ class _View:
         # the claim itself, its proof or evidence, earlier work, the record
         return (f'<article class="pv-claim" id="{esc(cid)}">{head}{self.terms_block(c)}{self.assumes_line(c)}'
                 f'{plain}{self.statement(c.get("statement"))}{pageview._corrected(self.P, cid)}'
+                f'{self.diagram_strip(cid)}'            # a diagram that explains the claim (claimset v0.60 §3.6)
                 f'{self.support(c)}{self.choice(c)}{self.beside(c)}{self.remarks(c)}'
                 # the earlier wordings and merged hypotheses that went into it, folded (design §7.6, *Not claimed*)
                 f'{pageview.earlier_block(self.P.not_claimed, cid, self.P.text, self.P.lab_record, self.P.hypotheses)}'
@@ -850,7 +865,8 @@ class _View:
         # its own address, to copy and share (design §7.4, *Write-up*: every term has a link of its own)
         link = f' <a class="pv-term-link" href="#{esc(did)}" title="Link to this term">{esc(did)}</a>'
         return (f'<div class="pv-term" id="{esc(did)}"><dt>{esc(pageview._s(d.get("term")))}{symbol}{link}</dt>'
-                f'<dd>{self.text(d.get("definition", ""))}{pageview._def_tables(self.text, d)}</dd></div>')
+                f'<dd>{self.text(d.get("definition", ""))}{pageview._def_tables(self.text, d)}'
+                f'{self.diagram_strip(did)}</dd></div>')        # a diagram that explains the term (claimset §3.6)
 
     def terms_block(self, c):
         new = self.first_uses(c)
