@@ -30,6 +30,14 @@ both for a file of any version: a file of v0.46 or earlier has one `paper` objec
                   `converted_from.corrections` or `published_as.corrections`, an observation's unit, a claim's role,
                   planning and limitations, the exploration's counts); a file of an earlier version, copied as it is
 
+and, optionally (a format of claimset < 0.60 lacks it; a claim's `planning` is then read as the file writes it):
+
+    planning_words(doc, claim) -> str or None    a claim's planning as the reading view writes it, for a file of any
+                  version: `exploratory`, or `confirmatory`, followed by `estimate` when its plan fixed an estimate
+                  and not a test, and by `with deviations` when a deviation affects it. A file of v0.60 writes only
+                  `confirmatory` or `exploratory` in `planning` (claimset §3.3.3), so the tags *Measurement* and
+                  *Deviations* are read from these words (`derived`, below)
+
 and, optionally (a format of claimset < 0.51 lacks them; a table then has no columns that hold parts):
 
     column_parts(table) -> {column index: (index of its value column or None, field)}   the columns of a table that
@@ -255,9 +263,30 @@ def derived(doc):
     out = derive(doc)
     if not isinstance(out, dict):
         return doc
+    _plannings(out, f)
     shown = Derived(out)
     shown.source = doc
     return shown
+
+
+def _plannings(doc, f):
+    """Write each confirmatory claim's `planning` in the four values the page's tags are chosen by (`page.tag_of`):
+    `planned_estimate` for a planned estimate and `confirmatory_with_deviations` for a test a deviation affects,
+    from the format's `planning_words`. A file of v0.51 or earlier writes those values itself; a file of v0.60 writes
+    `confirmatory` for all three (claimset §3.3.3). Nothing is changed when the format lacks `planning_words`."""
+    words_of = getattr(f, "planning_words", None)
+    if not callable(words_of):
+        return
+    for c in doc.get("claims") or []:
+        if not isinstance(c, dict) or c.get("planning") != "confirmatory":
+            continue
+        words = words_of(doc, c)
+        if not isinstance(words, str):
+            continue
+        if " estimate" in words:
+            c["planning"] = "planned_estimate"
+        elif "with deviations" in words:
+            c["planning"] = "confirmatory_with_deviations"
 
 
 def replaced(doc, key, value):
