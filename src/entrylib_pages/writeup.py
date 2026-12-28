@@ -278,8 +278,8 @@ class _View:
 
     def figure_strip(self, shown, every, gid, href):
         """At most SHOWN_FIGURES figures, each opening the set `every` in the viewer; the rest behind "View all". A
-        figure the page has drawn already is not drawn again (design §7.4, *Each figure once*): a line says it is shown
-        above, linked to it."""
+        figure the page has drawn already is not drawn again (design §7.4, *Each figure once*): a line names it and
+        opens it in the viewer, over the page (`figure_named`)."""
         if not shown:
             return ""
         self.gallery(gid, every)
@@ -291,11 +291,8 @@ class _View:
             imgs = self.images(every)
             out = (f'<div class="cs-figures{many}">'
                    + "".join(self.figure(a, gid, imgs.index(a) if a in imgs else 0) for a in shown) + "</div>")
-        if before:
-            links = ", ".join(f'<a href="#{esc(self.figures_shown[a["id"]])}">{esc(a["id"])}</a>' for a in before)
-            out += (f'<p class="pv-more">{"Figures" if len(before) > 1 else "Figure"} {links}: '
-                    f'shown above.</p>')
         imgs = self.images(every)
+        out += "".join(self.figure_named(a, gid, imgs) for a in before)
         if len(imgs) > len(self.images(shown)) and len(every) > len(shown):
             out += (f'<p class="pv-more"><a href="{esc(href)}" data-gallery="{esc(gid)}" '
                     f'data-i="0">View all {len(imgs)} figures</a></p>')
@@ -310,9 +307,22 @@ class _View:
     def diagram_strip(self, oid):
         """The diagrams of an object, drawn where the object is shown, each with its description as its caption
         (design §7.4, *Diagrams*); "" when it has none. A diagram that explains several objects is drawn at the first
-        and named, with a link, at the others (*Each figure once*)."""
+        and named, in a line that opens it, at the others (*Each figure once*)."""
         shown = self.diagrams(oid)
         return self.figure_strip(shown, shown, f"gal-{oid}-diagrams", f"{self.record}#{oid}") if shown else ""
+
+    def figure_named(self, a, gid, imgs):
+        """The line that stands for a figure the page has drawn already (design §7.4, *Each figure once*): its ID and
+        the first sentence of its description, which opens it in the viewer, so that the reader keeps their place.
+        Without scripts the link opens the image's file. A figure with no image to show is named with a link to where
+        the page shows its caption."""
+        fid = f'<span class="cs-id">{esc(a["id"])}</span>'
+        if a not in imgs:
+            return (f'<p class="pv-more">Figure {fid}: <a href="#{esc(self.figures_shown[a["id"]])}">shown above</a>.'
+                    f'</p>')
+        said = pageview._first_sentence(a.get("description") or "") or "view the figure"
+        return (f'<p class="pv-more">Figure {fid}: <a href="{esc(self.P.image_src(a))}" data-gallery="{esc(gid)}" '
+                f'data-i="{imgs.index(a)}">{esc(said)}</a></p>')
 
     def caption(self, a):
         return (f'<span class="cs-id">{esc(a["id"])}</span> '

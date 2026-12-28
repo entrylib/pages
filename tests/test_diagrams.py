@@ -44,8 +44,11 @@ class TestDiagrams(unittest.TestCase):
         html = entrylib_pages.preview_html(with_diagram([self.d1, self.d2]), fmt=StandIn())
         self.assertEqual(html.count('<img src="files/figures/explainer.png"'), 1)
         self.assertIn('<img src="files/figures/explainer.png"', self.term(html, self.d1))
-        self.assertIn("Figure <a href=", self.term(html, self.d2))               # named and linked at the second
-        self.assertIn("shown above", self.term(html, self.d2))
+        second = self.term(html, self.d2)                # named there, in a line that opens it in the viewer
+        self.assertIn('Figure <span class="cs-id">A82</span>: <a href="files/figures/explainer.png" data-gallery="',
+                      second)
+        self.assertIn('data-i="0">How the method forms a forecast.</a>', second)
+        self.assertNotIn("shown above", second)
 
     def test_under_the_claim_it_explains(self):
         doc = with_diagram(None)
