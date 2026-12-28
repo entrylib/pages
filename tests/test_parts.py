@@ -56,7 +56,8 @@ class TestWhatIsShown(unittest.TestCase):
         first, later = self.block(html, "C9"), self.block(html, "C10")
         self.assertIn('<figure class="cs-figure" id="fig-A43">', first)
         self.assertNotIn("<figure", later)
-        self.assertIn('Figure <a href="#fig-A43">A43</a>: shown above.', later)
+        self.assertIn('Figure <span class="cs-id">A43</span>: <a href="files/figures/a43.png" data-gallery="gal-E8" '
+                      'data-i="3">Figure A43.</a>', later)                     # the line opens it in the viewer
         self.assertEqual(html.count('id="fig-A43"'), 1)
 
     def test_cited_columns_and_their_parts(self):
