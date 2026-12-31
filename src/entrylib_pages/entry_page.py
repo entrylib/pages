@@ -67,9 +67,8 @@ def _origin_line(doc, origin, lab):
                 "not public.</p>")
     if origin == "converted":
         src, by = _source(doc), _source_authors(doc)
-        link = esc(src)
-        if src and src.startswith("doi:"):
-            link = f'<a href="https://doi.org/{esc(src[4:])}">{esc(src)}</a>'
+        href = refs.source_address(fmt.study_of(doc).get("converted_from"))
+        link = f'<a href="{esc(href)}">{esc(src)}</a>' if href and src else esc(src)
         return (f'<p class="origin-line">Made from a published paper, {esc(by) + ", " if by else ""}{link}. '
                 "Its responsible researcher answers for its faithfulness to the paper.</p>")
     own = own_paper(doc)

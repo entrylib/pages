@@ -16,7 +16,8 @@ object's registration, the corrections of its source); the view reads every file
 each where files before v0.48 wrote it.
 
 Everything taken from the file is escaped: the view is safe to publish however the file was written. Links are made
-only to the file's own objects (#C3), to ORCID and doi.org, and to http(s) addresses the file gives. Images (figures,
+only to the file's own objects (#C3), to ORCID and doi.org, to arxiv.org for the arXiv paper a claimset was converted
+from, and to http(s) addresses the file gives. Images (figures,
 and the images behind observation records) are shown only from addresses the caller gives for the claimset's own files
 (`file_url`); an image elsewhere is linked, never embedded, so reading the page loads nothing from other sites.
 A site may also write out references the file gives only by identifier (`ref_text(reference)`: a DOI's metadata, as
@@ -965,7 +966,9 @@ def _header(P):
                        + ", ".join(_author(a, P, "source_author") for a in source)) + "</p>")
         converters = [c for c in people if "converter" in (c.get("positions") or [])]
         by = ", ".join(_author(c, P, "converter") for c in converters)
-        src = _doi(cf.get("source_id")) if cf.get("id_type", "doi") == "doi" else esc(cf.get("source_id"))
+        href = source_paper.source_address(cf)         # the paper itself: doi.org, arxiv.org or the address given
+        src = _doi(cf.get("source_id")) if cf.get("id_type", "doi") == "doi" and not href else (
+            _link(href, cf.get("source_id")) if href else esc(cf.get("source_id")))
         out.append(f'<p class="cs-source">Converted from {src}'
                    + (f" ({esc(cf['source_version'])})" if cf.get("source_version") else "")
                    + (f" by {by}" if by else "") + "</p>")
