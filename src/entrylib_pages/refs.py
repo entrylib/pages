@@ -54,6 +54,31 @@ def doi(doc):
     return None
 
 
+#: An arXiv identifier as a claimset writes it: "arXiv:2310.01728", "2310.01728v2", "math.GT/0309136".
+ARXIV = re.compile(r"^(?:arxiv:)?(\d{4}\.\d{4,5}|[a-z\-]+(?:\.[a-z]{2})?/\d{7})(v\d+)?$", re.I)
+
+
+def source_address(cf):
+    """The address of the paper a claimset was converted from (`study.converted_from`), or None when its
+    identifier has none: a DOI at doi.org, an arXiv paper at arxiv.org in the version that was converted
+    (`source_version`), an http(s) address as the file gives it."""
+    if not isinstance(cf, dict) or not isinstance(cf.get("source_id"), str):
+        return None
+    sid, kind = cf["source_id"].strip(), cf.get("id_type", "doi")
+    if kind == "doi":
+        found = _clean(sid)
+        return f"https://doi.org/{found}" if found else None
+    if kind == "arxiv":
+        m = ARXIV.match(sid)
+        if not m:
+            return None
+        version = m.group(2) or (cf.get("source_version") if isinstance(cf.get("source_version"), str) else "")
+        return f"https://arxiv.org/abs/{m.group(1)}" + (version if re.fullmatch(r"v\d+", version or "") else "")
+    if kind == "url" and re.match(r"https?://\S+$", sid):
+        return sid
+    return None
+
+
 def _published_doi(pub):
     """The DOI of `study.published_as`, when it names the paper by one; else None."""
     if isinstance(pub, dict) and pub.get("id_type") in (None, "doi"):

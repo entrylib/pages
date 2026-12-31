@@ -157,6 +157,59 @@ class TestDerived(unittest.TestCase):
         self.assertEqual(entrylib_pages.preview_html(doc, fmt=self.fmt, view="record"),
                          entrylib_pages.preview_html(doc, fmt=StandIn(), view="record"))
 
+    def test_the_source_of_a_conversion_is_a_link_to_the_paper(self):
+        """The paper a claimset was converted from is linked where it is named: a DOI at doi.org, an arXiv paper at
+        arxiv.org in the version converted, an address as given; an identifier with no address is text."""
+        from entrylib_pages import entry_page
+        self.assertEqual(refs.source_address({"source_id": "arXiv:2601.00001", "id_type": "arxiv",
+                                              "source_version": "v2"}), "https://arxiv.org/abs/2601.00001v2")
+        self.assertEqual(refs.source_address({"source_id": "2601.00001v3", "id_type": "arxiv",
+                                              "source_version": "v2"}), "https://arxiv.org/abs/2601.00001v3")
+        self.assertEqual(refs.source_address({"source_id": "math.GT/0309136", "id_type": "arxiv"}),
+                         "https://arxiv.org/abs/math.GT/0309136")
+        self.assertEqual(refs.source_address({"source_id": "doi:10.5555/Source"}), "https://doi.org/10.5555/source")
+        self.assertEqual(refs.source_address({"source_id": "https://example.org/paper", "id_type": "url"}),
+                         "https://example.org/paper")
+        for cf in ({"source_id": "arXiv:not an id", "id_type": "arxiv"}, {"source_id": "12345", "id_type": "pmid"},
+                   {"source_id": "javascript:alert(1)", "id_type": "url"}, {}, None):
+            self.assertIsNone(refs.source_address(cf))
+        doc = v048()
+        del doc["study"]["published_as"], doc["study"]["corrections"]
+        doc["study"]["converted_from"] = {"source_id": "arXiv:2601.00001", "id_type": "arxiv", "source_version": "v2",
+                                          "source_authors": [{"name": "Ada Example"}]}
+        with fmt.using(self.fmt):
+            line = entry_page._origin_line(doc, "converted", None)
+            record = entrylib_pages.preview_html(doc, fmt=self.fmt, view="record")
+        self.assertIn('Example, <a href="https://arxiv.org/abs/2601.00001v2">arXiv:2601.00001</a>.', line)
+        self.assertIn('Converted from <a href="https://arxiv.org/abs/2601.00001v2">arXiv:2601.00001</a> (v2)', record)
+        doc["study"]["converted_from"] = {"source_id": "10.5555/Source", "id_type": "doi"}
+        with fmt.using(self.fmt):
+            self.assertIn('<a href="https://doi.org/10.5555/source">doi:10.5555/Source</a>',
+                          entry_page._origin_line(doc, "converted", None))
+
+    def test_a_conversion_no_researcher_answers_for_says_so(self):
+        """A conversion whose conversion guarantor is an organisation, with no guarantor, is an automated conversion
+        the authors have not checked; one a researcher answers for says what they answer for."""
+        from entrylib_pages import entry_page
+        doc = v048()
+        del doc["study"]["published_as"], doc["study"]["corrections"]
+        doc["study"]["converted_from"] = {"source_id": "arXiv:2601.00001", "id_type": "arxiv", "source_version": "v2"}
+        people = doc["contributors"]
+        with fmt.using(self.fmt):
+            line = entry_page._origin_line(doc, "converted", None)
+            self.assertIn("answers only for how faithfully it restates the paper, not for the paper's findings", line)
+            doc["contributors"] = [{"id": "P1", "type": "agent", "name": "Converter", "positions": ["converter"]},
+                                   {"id": "P2", "type": "organisation", "name": "EntryLib",
+                                    "positions": ["conversion_guarantor"]}]
+            line = entry_page._origin_line(doc, "converted", None)
+            self.assertEqual(line, '<p class="origin-line">Automated conversion by EntryLib of a published paper, '
+                             '<a href="https://arxiv.org/abs/2601.00001v2">arXiv:2601.00001</a>; not checked by the '
+                             'authors.</p>')
+            self.assertNotIn("responsible researcher", line)
+            doc["contributors"] = people + doc["contributors"][1:]         # a researcher answers for it as well
+            self.assertEqual("guarantor" in str(people), "responsible researcher"
+                             in entry_page._origin_line(doc, "converted", None))
+
     def test_the_doi_of_a_converted_file_that_does_not_write_its_origin(self):
         doc = v048()
         del doc["study"]["published_as"], doc["study"]["corrections"]
