@@ -187,6 +187,29 @@ class TestDerived(unittest.TestCase):
             self.assertIn('<a href="https://doi.org/10.5555/source">doi:10.5555/Source</a>',
                           entry_page._origin_line(doc, "converted", None))
 
+    def test_a_conversion_no_researcher_answers_for_says_so(self):
+        """A conversion whose conversion guarantor is an organisation, with no guarantor, is an automated conversion
+        the authors have not checked; one a researcher answers for says what they answer for."""
+        from entrylib_pages import entry_page
+        doc = v048()
+        del doc["study"]["published_as"], doc["study"]["corrections"]
+        doc["study"]["converted_from"] = {"source_id": "arXiv:2601.00001", "id_type": "arxiv", "source_version": "v2"}
+        people = doc["contributors"]
+        with fmt.using(self.fmt):
+            line = entry_page._origin_line(doc, "converted", None)
+            self.assertIn("answers only for how faithfully it restates the paper, not for the paper's findings", line)
+            doc["contributors"] = [{"id": "P1", "type": "agent", "name": "Converter", "positions": ["converter"]},
+                                   {"id": "P2", "type": "organisation", "name": "EntryLib",
+                                    "positions": ["conversion_guarantor"]}]
+            line = entry_page._origin_line(doc, "converted", None)
+            self.assertEqual(line, '<p class="origin-line">Automated conversion by EntryLib of a published paper, '
+                             '<a href="https://arxiv.org/abs/2601.00001v2">arXiv:2601.00001</a>; not checked by the '
+                             'authors.</p>')
+            self.assertNotIn("responsible researcher", line)
+            doc["contributors"] = people + doc["contributors"][1:]         # a researcher answers for it as well
+            self.assertEqual("guarantor" in str(people), "responsible researcher"
+                             in entry_page._origin_line(doc, "converted", None))
+
     def test_the_doi_of_a_converted_file_that_does_not_write_its_origin(self):
         doc = v048()
         del doc["study"]["published_as"], doc["study"]["corrections"]

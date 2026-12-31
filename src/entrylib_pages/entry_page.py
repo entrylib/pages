@@ -59,6 +59,16 @@ def _summary(doc):
 own_paper = refs.own_paper
 
 
+def _automated_by(doc):
+    """The organisation that answers for a conversion no researcher answers for (a conversion guarantor that is an
+    organisation, and no guarantor: EntryLib's own conversions), by name; else None."""
+    people = [c for c in doc.get("contributors") or [] if isinstance(c, dict)]
+    if any("guarantor" in (c.get("positions") or []) for c in people):
+        return None
+    return next((str(c["name"]) for c in people if "conversion_guarantor" in (c.get("positions") or [])
+                 and c.get("type") == "organisation" and c.get("name")), None)
+
+
 def _origin_line(doc, origin, lab):
     if origin == "lab":                                 # the record itself is in the panel's row *Lab record*
         return '<p class="origin-line">Made with <a href="/lab">claimset-lab</a>.</p>'
@@ -69,8 +79,13 @@ def _origin_line(doc, origin, lab):
         src, by = _source(doc), _source_authors(doc)
         href = refs.source_address(fmt.study_of(doc).get("converted_from"))
         link = f'<a href="{esc(href)}">{esc(src)}</a>' if href and src else esc(src)
-        return (f'<p class="origin-line">Made from a published paper, {esc(by) + ", " if by else ""}{link}. '
-                "Its responsible researcher answers for its faithfulness to the paper.</p>")
+        paper = f'{esc(by) + ", " if by else ""}{link}'
+        by_whom = _automated_by(doc)
+        if by_whom:                # no researcher answers for it (design §4.5, *From a conversion*)
+            return (f'<p class="origin-line">Automated conversion by {esc(by_whom)} of a published paper, {paper}; '
+                    "not checked by the authors.</p>")
+        return (f'<p class="origin-line">Made from a published paper, {paper}. Its responsible researcher answers '
+                "only for how faithfully it restates the paper, not for the paper's findings.</p>")
     own = own_paper(doc)
     if own:
         return f'<p class="origin-line">{own_paper_line(*own)}</p>'
